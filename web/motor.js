@@ -104,7 +104,13 @@ class Aventura {
     let danoJ = 0, danoE = 0, critJ = false, critE = false;
 
     if (j.aturdido) { j.aturdido = false; msj.push("¡Estas aturdido y no puedes actuar!"); }
-    else if (accionJugador === DEFENDER) { j.defendiendo = true; msj.push("Te pones en guardia."); }
+    else if (accionJugador === DEFENDER) {
+      j.defendiendo = true;
+      const c = j.clase;
+      msj.push(c.def_reduccion > 0 && c.def_evasion > 0 ? "Te pones en guardia: menos daño y chance de esquivar."
+        : c.def_evasion > 0 ? "Te preparas para esquivar el próximo golpe."
+        : "Te cubres con el escudo: recibirás la mitad del daño.");
+    }
     else if (accionJugador === CURAR) {
       if (j.pociones > 0) { j.pociones--; const curado = Math.trunc(j.hpMax * 0.4), antes = j.hp; j.hp = Math.min(j.hpMax, j.hp + curado); msj.push(`Bebes una poción y recuperas ${j.hp - antes} HP.`); }
       else msj.push("No te quedan pociones.");
@@ -125,7 +131,11 @@ class Aventura {
     else { [danoE, critE] = this._calcularDano(e.ataque, moveEnemigo, 0.08); this.anim.fisicoE = true; msj.push(`${e.nombre} ataca: ${danoE} de daño` + (critE ? " ¡CRÍTICO!" : "") + "."); }
 
     if (e.defendiendo) danoJ = Math.max(0, danoJ - 4);
-    danoE = Math.max(0, danoE - (j.defendiendo ? j.defensa * 2 : j.defensa));
+    danoE = Math.max(0, danoE - j.defensa);
+    if (j.defendiendo && danoE > 0) {               // Defender depende de la clase: % de reduccion y/o chance de esquivar
+      if (rand() < j.clase.def_evasion) { danoE = 0; msj.push("¡Esquivas el ataque!"); }
+      else danoE = Math.trunc(danoE * (1 - j.clase.def_reduccion));
+    }
 
     e.hp = Math.max(0, e.hp - danoJ); j.hp = Math.max(0, j.hp - danoE);
     this.anim.golpeJ = danoE > 0; this.anim.golpeE = danoJ > 0;

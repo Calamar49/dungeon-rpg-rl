@@ -172,6 +172,8 @@
       "mana_mult": 0.6,
       "hp_mult": 1.2,
       "prob_critico": 0.2,
+      "def_reduccion": 0.5,
+      "def_evasion": 0.0,
       "fisicos": [
         "golpe",
         "estocada_sangrante",
@@ -188,6 +190,8 @@
       "mana_mult": 2.4,
       "hp_mult": 1.1,
       "prob_critico": 0.05,
+      "def_reduccion": 0.0,
+      "def_evasion": 0.5,
       "fisicos": [
         "golpe_debil"
       ],
@@ -206,6 +210,8 @@
       "mana_mult": 1.1,
       "hp_mult": 1.0,
       "prob_critico": 0.3,
+      "def_reduccion": 0.3,
+      "def_evasion": 0.3,
       "fisicos": [
         "golpe",
         "estocada_sangrante"
@@ -257,12 +263,12 @@
     "defensa": 2
   },
   "aventuraEquilibrio": {
-    "escalaEnemigo": 0.18,
-    "escalaAtaqueEnemigo": 0.1,
+    "escalaEnemigo": 0.22,
+    "escalaAtaqueEnemigo": 0.12,
     "multAtaqueEnemigo": 0.85,
     "descansoHpFrac": 1.0,
     "descansoManaFrac": 0.5,
-    "pocionCadaPisos": 3,
+    "pocionCadaPisos": 1,
     "recargaAturdir": 2,
     "sangradoFracAtaque": 0.3,
     "venenoFracAtaque": 0.35
