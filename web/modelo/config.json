@@ -1,0 +1,259 @@
+{
+  "acciones": {
+    "ATACAR": 0,
+    "DEFENDER": 1,
+    "ESPECIAL": 2,
+    "CURAR": 3
+  },
+  "nombresAccion": {
+    "0": "Atacar",
+    "1": "Defender",
+    "2": "Especial",
+    "3": "Curar"
+  },
+  "enemigos": [
+    {
+      "tipo": "slime",
+      "nombre": "Slime",
+      "hp": 18,
+      "ataque": 3,
+      "xp": 10
+    },
+    {
+      "tipo": "goblin",
+      "nombre": "Goblin",
+      "hp": 25,
+      "ataque": 5,
+      "xp": 16
+    },
+    {
+      "tipo": "esqueleto",
+      "nombre": "Esqueleto",
+      "hp": 32,
+      "ataque": 6,
+      "xp": 22
+    },
+    {
+      "tipo": "orco",
+      "nombre": "Orco",
+      "hp": 40,
+      "ataque": 8,
+      "xp": 30
+    },
+    {
+      "tipo": "wraith",
+      "nombre": "Wraith",
+      "hp": 48,
+      "ataque": 10,
+      "xp": 38
+    },
+    {
+      "tipo": "dragon",
+      "nombre": "Dragon (Jefe)",
+      "hp": 80,
+      "ataque": 13,
+      "xp": 100
+    }
+  ],
+  "nSalas": 6,
+  "maxTurnosPorSala": 40,
+  "pocionesIniciales": 3,
+  "heroe": {
+    "hpMax": 40,
+    "manaMax": 10,
+    "ataque": 7,
+    "defensa": 2
+  },
+  "levelThresholds": [
+    20,
+    45,
+    75,
+    110,
+    150,
+    200
+  ],
+  "estados": {
+    "probSangrado": 0.22,
+    "probSangradoEnemigo": 0.15,
+    "probVeneno": 0.22,
+    "probAturdir": 0.12,
+    "duracionSangrado": 3,
+    "duracionVeneno": 3,
+    "danoSangradoFrac": 0.05,
+    "danoVenenoFrac": 0.06
+  },
+  "ataquesFisicos": {
+    "golpe": {
+      "id": "golpe",
+      "nombre": "Golpe",
+      "tipo": "fisico",
+      "dano_mult": 1.0,
+      "mana": 0,
+      "prob_sangrado": 0.15,
+      "prob_veneno": 0.0,
+      "prob_aturdir": 0.0,
+      "desc": "Ataque basico y confiable, buen daño parejo."
+    },
+    "estocada_sangrante": {
+      "id": "estocada_sangrante",
+      "nombre": "Estocada Sangrante",
+      "tipo": "fisico",
+      "dano_mult": 0.8,
+      "mana": 0,
+      "prob_sangrado": 0.55,
+      "prob_veneno": 0.0,
+      "prob_aturdir": 0.0,
+      "desc": "Menos daño directo, pero sangra casi seguro."
+    },
+    "golpe_aturdidor": {
+      "id": "golpe_aturdidor",
+      "nombre": "Golpe Aturdidor",
+      "tipo": "fisico",
+      "dano_mult": 0.85,
+      "mana": 0,
+      "prob_sangrado": 0.0,
+      "prob_veneno": 0.0,
+      "prob_aturdir": 0.3,
+      "desc": "Golpe calculado: buena chance de aturdir al rival."
+    },
+    "golpe_debil": {
+      "id": "golpe_debil",
+      "nombre": "Golpe Debil",
+      "tipo": "fisico",
+      "dano_mult": 0.5,
+      "mana": 0,
+      "prob_sangrado": 0.05,
+      "prob_veneno": 0.0,
+      "prob_aturdir": 0.0,
+      "desc": "Un mago no pelea bien cuerpo a cuerpo."
+    }
+  },
+  "ataquesMagicos": {
+    "bola_fuego": {
+      "id": "bola_fuego",
+      "nombre": "Bola de Fuego",
+      "tipo": "magico",
+      "dano_mult": 1.3,
+      "mana": 4,
+      "prob_sangrado": 0.0,
+      "prob_veneno": 0.0,
+      "prob_aturdir": 0.0,
+      "desc": "El hechizo de mas daño directo."
+    },
+    "toque_venenoso": {
+      "id": "toque_venenoso",
+      "nombre": "Toque Venenoso",
+      "tipo": "magico",
+      "dano_mult": 0.6,
+      "mana": 3,
+      "prob_sangrado": 0.0,
+      "prob_veneno": 0.65,
+      "prob_aturdir": 0.0,
+      "desc": "Poco daño, pero envenena casi seguro."
+    },
+    "onda_aturdidora": {
+      "id": "onda_aturdidora",
+      "nombre": "Onda Aturdidora",
+      "tipo": "magico",
+      "dano_mult": 0.7,
+      "mana": 5,
+      "prob_sangrado": 0.0,
+      "prob_veneno": 0.0,
+      "prob_aturdir": 0.35,
+      "desc": "Puede dejar al rival sin su proximo turno."
+    }
+  },
+  "clases": {
+    "guerrero": {
+      "id": "guerrero",
+      "nombre": "Guerrero",
+      "ataque_mult": 1.25,
+      "defensa_mult": 1.25,
+      "mana_mult": 0.6,
+      "hp_mult": 1.2,
+      "prob_critico": 0.2,
+      "fisicos": [
+        "golpe",
+        "estocada_sangrante",
+        "golpe_aturdidor"
+      ],
+      "magicos": [],
+      "desc": "Fuerte y resistente (+25% ataque, +25% defensa, +20% HP). Solo pelea\ncuerpo a cuerpo, pero pega muy duro y casi nunca falla un critico (20%)."
+    },
+    "mago": {
+      "id": "mago",
+      "nombre": "Mago",
+      "ataque_mult": 0.8,
+      "defensa_mult": 0.8,
+      "mana_mult": 2.0,
+      "hp_mult": 0.85,
+      "prob_critico": 0.05,
+      "fisicos": [
+        "golpe_debil"
+      ],
+      "magicos": [
+        "bola_fuego",
+        "toque_venenoso",
+        "onda_aturdidora"
+      ],
+      "desc": "Fragil (-20% HP, -20% defensa) pero con el doble de mana. Solo usa\nhechizos, y tiene el catalogo mas variado: fuego, veneno y aturdimiento."
+    },
+    "picaro": {
+      "id": "picaro",
+      "nombre": "Picaro",
+      "ataque_mult": 1.0,
+      "defensa_mult": 0.95,
+      "mana_mult": 1.1,
+      "hp_mult": 1.0,
+      "prob_critico": 0.3,
+      "fisicos": [
+        "golpe",
+        "estocada_sangrante"
+      ],
+      "magicos": [
+        "toque_venenoso"
+      ],
+      "desc": "Equilibrado, con la MAYOR probabilidad de critico (30%). Combina\nataques fisicos y un hechizo de veneno para un estilo versatil."
+    }
+  },
+  "monstruosCiclo": [
+    "slime",
+    "goblin",
+    "esqueleto",
+    "orco",
+    "wraith",
+    "dragon"
+  ],
+  "statsBaseMonstruo": {
+    "slime": [
+      18,
+      3
+    ],
+    "goblin": [
+      25,
+      5
+    ],
+    "esqueleto": [
+      32,
+      6
+    ],
+    "orco": [
+      40,
+      8
+    ],
+    "wraith": [
+      48,
+      10
+    ],
+    "dragon": [
+      80,
+      13
+    ]
+  },
+  "aventuraBase": {
+    "hp": 40,
+    "mana": 10,
+    "ataque": 7,
+    "defensa": 2
+  }
+}

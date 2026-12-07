@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mazmorra RPG · Aprendizaje por Refuerzo</title>
+<meta name="description" content="RPG por turnos donde el enemigo lo controla un agente de Q-Learning entrenado en miles de combates. Jugable en el navegador: modo Aventura (mazmorra infinita) y modo Duelo (1 vs 1)." />
+<meta name="theme-color" content="#120b1a" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="estilo.css" />
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>⚔️ Mazmorra RPG</h1>
+      <small>El enemigo lo controla un agente de <b>Q-Learning</b> (Aprendizaje por Refuerzo) entrenado en 40 000 combates simulados.</small>
+    </div>
+    <span class="pill" id="pill">Cargando modelo…</span>
+  </header>
+
+  <section id="pantallaModos">
+    <button class="tarjetaModo" id="btnModoAventura" type="button">
+      <h2>🗺️ Aventura</h2>
+      <p>Elige tu clase (Guerrero, Mago o Pícaro) y baja por una mazmorra <b>infinita</b>: los enemigos rotan y se vuelven cada vez más fuertes. Tu puntaje es el piso al que llegues.</p>
+    </button>
+    <button class="tarjetaModo" id="btnModoDuelo" type="button">
+      <h2>⚔️ Duelo</h2>
+      <p>Un combate directo, <b>1 contra 1</b>, contra el agente ya entrenado, sin clases ni mazmorra: solo tú y la misma "tabla Q" que aprendió recorriendo la mazmorra.</p>
+    </button>
+  </section>
+
+  <section id="areaJuego">
+    <div class="barraSuperior">
+      <button class="btnVolver" id="btnVolverModos" type="button">← Elegir otro modo</button>
+      <span class="pill" id="pillMusica">🔈 música</span>
+    </div>
+
+    <div id="lienzoWrap"><canvas id="lienzo"></canvas></div>
+
+    <div id="panelAccion">
+      <div id="subtituloMenu"></div>
+      <div id="descMoves"></div>
+      <div id="zonaBotones"></div>
+    </div>
+  </section>
+
+  <footer>
+    Proyecto académico de Aprendizaje por Refuerzo (Q-Learning tabular) · arte y música generados por código, sin descargas de terceros ·
+    <a href="https://github.com/Calamar49/dungeon-rpg-rl" target="_blank" rel="noopener">código en GitHub</a>
+  </footer>
+</div>
+
+<script src="motor.js"></script>
+<script src="sprites.js"></script>
+<script src="musica.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+/* Mazmorra RPG — version web. Misma paleta que el juego de escritorio (fondo morado oscuro #1b1424,
+   titulos dorados #ffd27f, texto lavanda #d8cce8), para que se sienta igual a aventura.py/duelo.py. */
+:root {
+  --f-titulo: "Press Start 2P", "Trebuchet MS", system-ui, sans-serif;
+  --f-cuerpo: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --fondo: #120b1a; --panel: #1b1424; --linea: #3a2a52; --texto: #e8e2f0; --suave: #b9a8cf;
+  --oro: #ffd27f; --lavanda: #d8cce8; --rojo: #e74c3c; --verde: #3ddc55; --hover: #5a4a73;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(1200px 700px at 50% -10%, #241a38, var(--fondo) 60%); color: var(--texto); font: 400 16px/1.5 var(--f-cuerpo); }
+.wrap { max-width: 980px; margin: 0 auto; padding: 18px 16px 46px; }
+h1, h2, .titulo { font-family: var(--f-titulo); letter-spacing: .02em; }
+a { color: var(--oro); }
+
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+header.top h1 { font-size: 1.1rem; margin: 0; color: var(--oro); line-height: 1.4; }
+header.top small { display: block; color: var(--suave); font-family: var(--f-cuerpo); font-size: .78rem; margin-top: 4px; }
+.pill { font-size: .72rem; padding: 6px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--linea); color: var(--suave); }
+.pill.ok { color: var(--verde); border-color: var(--verde); }
+.pill.error { color: var(--rojo); border-color: var(--rojo); }
+
+/* -------- pantalla de seleccion de modo -------- */
+#pantallaModos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.tarjetaModo { background: var(--panel); border: 1px solid var(--linea); border-radius: 16px; padding: 20px; cursor: pointer; transition: transform .15s, border-color .15s; text-align: left; }
+.tarjetaModo:hover { transform: translateY(-3px); border-color: var(--oro); }
+.tarjetaModo h2 { margin: 0 0 8px; font-size: 1.0rem; color: var(--oro); }
+.tarjetaModo p { margin: 0; color: var(--lavanda); font-size: .85rem; line-height: 1.5; }
+@media (max-width: 680px) { #pantallaModos { grid-template-columns: 1fr; } }
+
+/* -------- area de juego -------- */
+#areaJuego { display: none; }
+#areaJuego.activo { display: block; }
+.barraSuperior { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.btnVolver { background: none; border: 1px solid var(--linea); color: var(--suave); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: .78rem; }
+.btnVolver:hover { border-color: var(--oro); color: var(--oro); }
+
+#lienzoWrap { position: relative; width: 100%; max-width: 640px; margin: 0 auto; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden; box-shadow: 0 18px 50px -20px #000; border: 1px solid var(--linea); }
+#lienzo { width: 100%; height: 100%; display: block; }
+
+#panelAccion { margin-top: 14px; }
+.filaBotones { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.filaBotones button { flex: 1 1 130px; min-width: 110px; }
+
+button.accion {
+  font-family: var(--f-cuerpo); font-weight: 600; font-size: .92rem; color: var(--texto);
+  background: linear-gradient(180deg, #3a2a52, #2a1d40); border: 1px solid var(--linea); border-radius: 10px;
+  padding: 12px 10px; cursor: pointer; transition: transform .1s, border-color .15s, background .15s;
+}
+button.accion:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--oro); background: linear-gradient(180deg, var(--hover), #3a2a52); }
+button.accion:disabled { opacity: .35; cursor: not-allowed; }
+button.accion small { display: block; color: var(--suave); font-weight: 400; font-size: .68rem; margin-top: 3px; }
+
+#subtituloMenu { text-align: center; color: var(--oro); font-size: .85rem; margin: 10px 0 8px; min-height: 1.2em; }
+#descMoves { text-align: center; color: var(--lavanda); font-size: .78rem; min-height: 1.2em; margin-bottom: 8px; }
+
+.pantallaClase { display: grid; gap: 12px; }
+.tarjetaClase { background: var(--panel); border: 1px solid var(--linea); border-radius: 14px; padding: 16px; text-align: left; cursor: pointer; transition: border-color .15s, transform .15s; }
+.tarjetaClase:hover { border-color: var(--oro); transform: translateY(-2px); }
+.tarjetaClase h3 { margin: 0 0 6px; color: var(--oro); font-size: .95rem; }
+.tarjetaClase p { margin: 0; color: var(--lavanda); font-size: .8rem; white-space: pre-line; }
+
+.pantallaFin { text-align: center; padding: 20px 0; }
+.pantallaFin h2 { color: var(--oro); margin-bottom: 6px; }
+.pantallaFin p { color: var(--lavanda); }
+
+footer { margin-top: 30px; text-align: center; color: var(--suave); font-size: .78rem; }
+footer a { color: var(--suave); text-decoration: underline; }

@@ -74,6 +74,47 @@ En `aventura.py`:
 4. Al derrotar un enemigo avanzas de piso; la mazmorra no tiene fin — el
    marcador es "hasta qué piso llegaste".
 
+## Versión web (jugable en el navegador)
+
+La carpeta `web/` es una traducción completa a HTML + JavaScript puro de
+los dos modos jugables (**Aventura** y **Duelo**, con selector al entrar),
+pensada para publicarse en Netlify sin ningún servidor:
+
+- `web/motor.js` — el agente (tabla Q + política greedy) y las reglas de
+  combate de `aventura.py`/`duelo.py`, traducidas línea por línea.
+- `web/sprites.js` — el mismo arte de `sprites.py`, redibujado con
+  `<canvas>` (mismas paletas, mismas formas, mismas animaciones).
+- `web/musica.js` — la misma melodía 8-bit de `musica.py`, sintetizada en
+  vivo con la Web Audio API (en vez de generar un .wav con winsound).
+- `web/modelo/` — `q_table.pkl`, el catálogo de ataques/clases y los
+  enemigos, exportados a JSON **directamente desde el Python real** con
+  `exportar_web.py` (no transcritos a mano).
+
+**Cómo regenerar los datos** si reentrenas (`python train.py`) o cambias
+algo en `ataques.py`/`environment.py`:
+
+```bash
+python exportar_web.py   # vuelve a escribir web/modelo/*.json
+```
+
+**Verificación de paridad:** `exportar_web.py` también genera
+`web/modelo/paridad.json` con 400+ pares (estado → acción) consultados a
+la tabla Q real en Python. Abrir la página con `?prueba=1`
+(`index.html?prueba=1`) hace que el JavaScript resuelva esos mismos
+estados y compare el resultado — debe decir "402/402 casos idénticos".
+
+**Cómo probarlo en local:**
+
+```bash
+cd web
+python -m http.server 8000   # y abrir http://localhost:8000
+```
+
+**Cómo publicarlo:** arrastrar la carpeta `web/` completa a
+[netlify.com](https://netlify.com) (ya incluye `netlify.toml` y
+`_headers`); no hace falta ningún servidor ni túnel, queda como sitio
+estático con un enlace público fijo.
+
 ## Créditos
 
 Proyecto académico de Aprendizaje por Refuerzo. Todo el arte, sonido y

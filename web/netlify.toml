@@ -1,0 +1,4 @@
+# Sitio estatico (HTML + JS + JSON), no hay nada que compilar.
+[build]
+  publish = "."
+  command = ""
