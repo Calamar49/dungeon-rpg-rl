@@ -14,6 +14,7 @@ imágenes ni assets descargados de internet.
   estados (Sangrado, Veneno, Aturdido), niveles y maná.
 - `agent.py` — el agente de Q-Learning (tabla Q, política epsilon-greedy,
   actualización por ecuación de Bellman).
+- `ENTRENAMIENTO_RL.md` — explicación del entrenamiento por refuerzo (estados, recompensas, Bellman).
 - `train.py` — entrena al agente (40 000 episodios) y genera
   `entrenamiento.png` con las curvas de progreso y `q_table.pkl` con la
   tabla aprendida.
@@ -73,6 +74,13 @@ En `aventura.py`:
    o Aturdimiento con cierta probabilidad.
 4. Al derrotar un enemigo avanzas de piso; la mazmorra no tiene fin — el
    marcador es "hasta qué piso llegaste".
+5. Al pasar de piso descansas (HP completo, +50 % maná) y cada 3 pisos ganas
+   una poción; el juego lo muestra en el registro.
+6. Sangrado y veneno al enemigo hacen daño fijo (30 % / 35 % de tu ataque
+   por turno). Los ataques aturdidores hacen perder el turno al rival y
+   quedan en recarga 1 turno.
+7. Clases y monstruos reequilibrados (simulación: piso medio ≈ 6.6 guerrero,
+   5.3 mago, 5.5 pícaro).
 
 ## Versión web (jugable en el navegador)
 
@@ -89,6 +97,12 @@ pensada para publicarse en Netlify sin ningún servidor:
 - `web/modelo/` — `q_table.pkl`, el catálogo de ataques/clases y los
   enemigos, exportados a JSON **directamente desde el Python real** con
   `exportar_web.py` (no transcritos a mano).
+- Un tercer modo, **"📊 Tabla Q"**, muestra la tabla aprendida: eliges sala,
+  maná y pociones y ves una cuadrícula (tu HP × HP del enemigo) coloreada
+  según la acción que el agente prefiere en cada estado, con los 4 valores Q
+  al pasar el mouse. Las celdas grises son estados nunca visitados en el
+  entrenamiento (por eso el enemigo en combate, que siempre consulta un
+  estado con maná 0, casi nunca encuentra datos y termina atacando).
 
 **Cómo regenerar los datos** si reentrenas (`python train.py`) o cambias
 algo en `ataques.py`/`environment.py`:

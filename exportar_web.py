@@ -18,6 +18,7 @@ import numpy as np
 
 import ataques
 import environment as E
+import aventura as A
 from agent import Agente
 
 RUTA_Q = "q_table.pkl"
@@ -52,9 +53,16 @@ def exportar_config():
         # constantes de aventura.py (mazmorra infinita), transcritas aqui para no importar ese modulo
         # (aventura.py crea una figura de Matplotlib al importarse en algunos entornos); se listan explicitamente
         # y una prueba de paridad las compara contra los valores reales de aventura.py.
-        "monstruosCiclo": ["slime", "goblin", "esqueleto", "orco", "wraith", "dragon"],
-        "statsBaseMonstruo": {"slime": [18, 3], "goblin": [25, 5], "esqueleto": [32, 6], "orco": [40, 8], "wraith": [48, 10], "dragon": [80, 13]},
-        "aventuraBase": {"hp": 40, "mana": 10, "ataque": 7, "defensa": 2},
+        "monstruosCiclo": A.MONSTRUOS_CICLO,
+        "statsBaseMonstruo": A.STATS_BASE_MONSTRUO,
+        "aventuraBase": {"hp": A.HP_BASE, "mana": A.MANA_BASE, "ataque": A.ATAQUE_BASE, "defensa": A.DEFENSA_BASE},
+        "aventuraEquilibrio": {
+            "escalaEnemigo": A.ESCALA_ENEMIGO, "escalaAtaqueEnemigo": A.ESCALA_ATAQUE_ENEMIGO,
+            "multAtaqueEnemigo": A.MULT_ATAQUE_ENEMIGO, "descansoHpFrac": A.DESCANSO_HP_FRAC,
+            "descansoManaFrac": A.DESCANSO_MANA_FRAC, "pocionCadaPisos": A.POCION_CADA_PISOS,
+            "recargaAturdir": A.RECARGA_ATURDIR, "sangradoFracAtaque": A.SANGRADO_FRAC_ATAQUE,
+            "venenoFracAtaque": A.VENENO_FRAC_ATAQUE,
+        },
     }
 
 

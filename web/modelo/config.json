@@ -183,10 +183,10 @@
     "mago": {
       "id": "mago",
       "nombre": "Mago",
-      "ataque_mult": 0.8,
-      "defensa_mult": 0.8,
-      "mana_mult": 2.0,
-      "hp_mult": 0.85,
+      "ataque_mult": 1.15,
+      "defensa_mult": 1.1,
+      "mana_mult": 2.4,
+      "hp_mult": 1.1,
       "prob_critico": 0.05,
       "fisicos": [
         "golpe_debil"
@@ -196,12 +196,12 @@
         "toque_venenoso",
         "onda_aturdidora"
       ],
-      "desc": "Fragil (-20% HP, -20% defensa) pero con el doble de mana. Solo usa\nhechizos, y tiene el catalogo mas variado: fuego, veneno y aturdimiento."
+      "desc": "Mucho mana (x2.4) y el catalogo mas variado: fuego, veneno y aturdimiento.\nSolo usa hechizos; sin mana apenas pega, asi que administralo bien."
     },
     "picaro": {
       "id": "picaro",
       "nombre": "Picaro",
-      "ataque_mult": 1.0,
+      "ataque_mult": 1.05,
       "defensa_mult": 0.95,
       "mana_mult": 1.1,
       "hp_mult": 1.0,
@@ -234,20 +234,20 @@
       5
     ],
     "esqueleto": [
-      32,
-      6
+      30,
+      5
     ],
     "orco": [
+      36,
+      7
+    ],
+    "wraith": [
       40,
       8
     ],
-    "wraith": [
-      48,
-      10
-    ],
     "dragon": [
-      80,
-      13
+      52,
+      10
     ]
   },
   "aventuraBase": {
@@ -255,5 +255,16 @@
     "mana": 10,
     "ataque": 7,
     "defensa": 2
+  },
+  "aventuraEquilibrio": {
+    "escalaEnemigo": 0.18,
+    "escalaAtaqueEnemigo": 0.1,
+    "multAtaqueEnemigo": 0.85,
+    "descansoHpFrac": 1.0,
+    "descansoManaFrac": 0.5,
+    "pocionCadaPisos": 3,
+    "recargaAturdir": 2,
+    "sangradoFracAtaque": 0.3,
+    "venenoFracAtaque": 0.35
   }
 }

@@ -145,7 +145,10 @@ function abrirSubmenu(tipo) {
   const fila = document.createElement("div"); fila.className = "filaBotones";
   for (const id of ids) {
     const m = catalogo[id], costo = m.mana > 0 ? ` (-${m.mana} maná)` : "";
-    const b = crearBoton(m.nombre + costo, () => resolverAventura(tipo === "fisico" ? ATACAR : ESPECIAL, m));
+    const espera = av.jugador.recarga[m.id] || 0;
+    const etiqueta = m.nombre + costo + (espera > 0 ? `  [recarga: ${espera} turno]` : "");
+    const b = crearBoton(etiqueta, () => resolverAventura(tipo === "fisico" ? ATACAR : ESPECIAL, m));
+    if (espera > 0) b.disabled = true;
     b.onmouseenter = () => ($("descMoves").textContent = m.desc);
     fila.appendChild(b);
   }
@@ -238,6 +241,84 @@ function volverAModos() {
   $("areaJuego").classList.remove("activo"); $("pantallaModos").style.display = "grid";
 }
 
+/* ================================================================== VISUALIZACION DE LA TABLA Q */
+const COLOR_ACCION = { 0: "#e74c3c", 1: "#3b82f6", 2: "#a855f7", 3: "#3ddc55" }; // Atacar/Defender/Especial/Curar
+const ICONO_ACCION = { 0: "⚔️", 1: "🛡️", 2: "✨", 3: "🧪" };
+let filtroTabla = { sala: 1, mana: 1, pociones: 3 };
+
+function construirControlesTabla() {
+  const cont = $("controlesTabla"); cont.innerHTML = "";
+  const opcion = (valor, texto, actual) => `<option value="${valor}" ${valor === actual ? "selected" : ""}>${texto}</option>`;
+
+  const lblSala = document.createElement("label");
+  lblSala.innerHTML = "Sala (enemigo de entrenamiento)";
+  const selSala = document.createElement("select");
+  selSala.innerHTML = CFG.enemigos.map((e, i) => opcion(i, `${i}. ${e.nombre}`, filtroTabla.sala)).join("");
+  selSala.onchange = () => { filtroTabla.sala = Number(selSala.value); dibujarGridTablaQ(); };
+  lblSala.appendChild(selSala); cont.appendChild(lblSala);
+
+  const lblMana = document.createElement("label");
+  lblMana.innerHTML = "Maná (bucket)";
+  const selMana = document.createElement("select");
+  selMana.innerHTML = [0, 1, 2].map((m) => opcion(m, `${m}`, filtroTabla.mana)).join("");
+  selMana.onchange = () => { filtroTabla.mana = Number(selMana.value); dibujarGridTablaQ(); };
+  lblMana.appendChild(selMana); cont.appendChild(lblMana);
+
+  const lblPot = document.createElement("label");
+  lblPot.innerHTML = "Pociones";
+  const selPot = document.createElement("select");
+  selPot.innerHTML = [0, 1, 2, 3].map((p) => opcion(p, `${p}`, filtroTabla.pociones)).join("");
+  selPot.onchange = () => { filtroTabla.pociones = Number(selPot.value); dibujarGridTablaQ(); };
+  lblPot.appendChild(selPot); cont.appendChild(lblPot);
+}
+
+function dibujarGridTablaQ() {
+  const grid = $("gridTablaQ"); grid.innerHTML = "";
+  const nBuckets = 5, etiquetaHp = (b) => `${b * 20}-${b * 20 + 20}%`;
+
+  const cabecera = document.createElement("div"); cabecera.className = "filaTablaQ cabecera";
+  cabecera.innerHTML = `<span></span>` + Array.from({ length: nBuckets }, (_, hpE) => `<span>${etiquetaHp(hpE)}</span>`).join("");
+  grid.appendChild(cabecera);
+
+  for (let hpJ = nBuckets - 1; hpJ >= 0; hpJ--) {
+    const fila = document.createElement("div"); fila.className = "filaTablaQ";
+    const etFila = document.createElement("div"); etFila.className = "etiquetaFila"; etFila.textContent = etiquetaHp(hpJ);
+    fila.appendChild(etFila);
+    for (let hpE = 0; hpE < nBuckets; hpE++) {
+      const estado = [filtroTabla.sala, hpJ, hpE, filtroTabla.mana, filtroTabla.pociones];
+      const q = QTABLE[estado.join(",")];
+      const celda = document.createElement("div"); celda.className = "celdaQ";
+      if (!q) { celda.classList.add("vacia"); celda.textContent = "–"; }
+      else {
+        let mejor = 0; for (let a = 1; a < q.length; a++) if (q[a] > q[mejor]) mejor = a;
+        celda.style.background = COLOR_ACCION[mejor] + "33"; celda.style.borderColor = COLOR_ACCION[mejor];
+        celda.textContent = ICONO_ACCION[mejor];
+        const tip = document.createElement("div"); tip.className = "q-tip";
+        tip.textContent = [0, 1, 2, 3].map((a) => `${CFG.nombresAccion[a]}: ${q[a].toFixed(2)}`).join(" · ");
+        celda.appendChild(tip);
+      }
+      fila.appendChild(celda);
+    }
+    grid.appendChild(fila);
+  }
+  const ejes = document.createElement("div"); ejes.className = "rotuloEjeX";
+  ejes.textContent = "← HP del enemigo (filas = tu HP, de abajo hacia arriba) →";
+  grid.appendChild(ejes);
+}
+
+function dibujarLeyendaTabla() {
+  const leyenda = $("leyendaTabla");
+  leyenda.innerHTML = [0, 1, 2, 3].map((a) => `<span><i style="background:${COLOR_ACCION[a]}"></i>${ICONO_ACCION[a]} ${CFG.nombresAccion[a]}</span>`).join("");
+}
+
+function mostrarTablaQ() {
+  $("pantallaModos").style.display = "none"; $("areaTablaQ").classList.add("activo");
+  construirControlesTabla(); dibujarGridTablaQ(); dibujarLeyendaTabla();
+}
+function volverDeTabla() {
+  $("areaTablaQ").classList.remove("activo"); $("pantallaModos").style.display = "grid";
+}
+
 /* ---------------------------------------------------------------- prueba de paridad con Python (?prueba=1) */
 async function pruebaParidad() {
   const r = await (await fetch("modelo/paridad.json")).json();
@@ -258,6 +339,8 @@ window.addEventListener("resize", () => { if (juego && !animando) { if (modo ===
     $("btnModoAventura").onclick = () => cambiarModo("aventura");
     $("btnModoDuelo").onclick = () => cambiarModo("duelo");
     $("btnVolverModos").onclick = volverAModos;
+    $("btnModoTabla").onclick = mostrarTablaQ;
+    $("btnVolverTabla").onclick = volverDeTabla;
     $("pillMusica").onclick = () => { if (musica.ctx) { musica.detener(); $("pillMusica").textContent = "🔇 música"; } else { musica.iniciar(); $("pillMusica").textContent = "🔈 música"; } };
     if (new URLSearchParams(location.search).get("prueba")) await pruebaParidad();
   } catch (e) {

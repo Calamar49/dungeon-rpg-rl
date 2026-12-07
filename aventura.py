@@ -17,6 +17,7 @@ Uso:
     py -3.10 aventura.py
 """
 import os
+import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -42,10 +43,21 @@ except Exception:
 
 MONSTRUOS_CICLO = ["slime", "goblin", "esqueleto", "orco", "wraith", "dragon"]
 STATS_BASE_MONSTRUO = {
-    "slime": (18, 3), "goblin": (25, 5), "esqueleto": (32, 6),
-    "orco": (40, 8), "wraith": (48, 10), "dragon": (80, 13),
+    "slime": (18, 3), "goblin": (25, 5), "esqueleto": (30, 5),
+    "orco": (36, 7), "wraith": (40, 8), "dragon": (52, 10),
 }
 HP_BASE, MANA_BASE, ATAQUE_BASE, DEFENSA_BASE = 40, 10, 7, 2
+
+# --- parametros de equilibrio (ajustables) ---
+ESCALA_ENEMIGO = 0.18        # cuanto crece el HP del enemigo por cada piso
+ESCALA_ATAQUE_ENEMIGO = 0.10 # cuanto crece el ataque del enemigo por cada piso
+MULT_ATAQUE_ENEMIGO = 0.85   # multiplicador general del ataque de los monstruos
+DESCANSO_HP_FRAC = 1.0       # % del HP maximo (1.0 = salud completa) que recuperas al pasar de piso
+DESCANSO_MANA_FRAC = 0.50    # % del mana maximo que recuperas al pasar de piso
+POCION_CADA_PISOS = 3        # ganas 1 pocion cada tantos pisos
+RECARGA_ATURDIR = 2          # turnos hasta poder repetir un ataque aturdidor (2 = bloqueado 1 turno)
+SANGRADO_FRAC_ATAQUE = 0.30  # sangrado al enemigo: % de TU ataque por turno (fijo, no escala con su HP)
+VENENO_FRAC_ATAQUE = 0.35    # veneno al enemigo: % de TU ataque por turno
 
 
 def generar_enemigo(piso):
@@ -54,15 +66,17 @@ def generar_enemigo(piso):
     tipo = MONSTRUOS_CICLO[(piso - 1) % len(MONSTRUOS_CICLO)]
     vuelta = (piso - 1) // len(MONSTRUOS_CICLO)
     hp_base, atk_base = STATS_BASE_MONSTRUO[tipo]
-    escala = 1 + 0.16 * (piso - 1)
+    escala = 1 + ESCALA_ENEMIGO * (piso - 1)
+    escala_atk = 1 + ESCALA_ATAQUE_ENEMIGO * (piso - 1)
     hp = max(5, int(hp_base * escala))
     return {
         "tipo": tipo,
         "nombre": tipo.capitalize() + (f" (Nv.{vuelta + 1})" if vuelta > 0 else ""),
         "hp": hp, "hp_max": hp,
-        "ataque": max(1, int(atk_base * escala)),
+        "ataque": max(1, int(atk_base * MULT_ATAQUE_ENEMIGO * escala_atk)),
         "mana": 0, "mana_max": 0, "pociones": 0,
         "sangrado": 0, "veneno": 0, "aturdido": False, "defendiendo": False,
+        "sangrado_dano": 1, "veneno_dano": 1,  # dano fijo por turno, lo fija quien lo provoca
     }
 
 
@@ -83,6 +97,10 @@ class Personaje:
         self.veneno = 0
         self.aturdido = False
         self.defendiendo = False
+        self.recarga = {}  # id de ataque -> turnos restantes hasta poder usarlo de nuevo
+
+    def en_recarga(self, move):
+        return self.recarga.get(move["id"], 0) > 0
 
 
 class Aventura:
@@ -109,12 +127,21 @@ class Aventura:
 
     def _siguiente_piso(self):
         self.piso += 1
+        j = self.jugador
         # breve descanso entre pisos para que una corrida infinita sea sostenible
-        self.jugador.hp = min(self.jugador.hp_max, self.jugador.hp + int(self.jugador.hp_max * 0.15))
-        self.jugador.mana = min(self.jugador.mana_max, self.jugador.mana + int(self.jugador.mana_max * 0.5))
-        if self.piso % 3 == 0:
-            self.jugador.pociones += 1
+        hp0, mp0 = j.hp, j.mana
+        j.hp = min(j.hp_max, j.hp + int(j.hp_max * DESCANSO_HP_FRAC))
+        j.mana = min(j.mana_max, j.mana + int(j.mana_max * DESCANSO_MANA_FRAC))
+        extra = ""
+        if self.piso % POCION_CADA_PISOS == 0:
+            j.pociones += 1
+            extra = " Encuentras una poción."
+        # los estados y recargas no se arrastran de un piso al siguiente
+        j.sangrado = j.veneno = 0
+        j.aturdido = False
+        j.recarga = {}
         self.enemigo = generar_enemigo(self.piso)
+        self.log = (f"Piso {self.piso}. Descansas: +{j.hp - hp0} HP, +{j.mana - mp0} MP.{extra}")
         self.estado = "menu"
 
     # ---------------- estado para el agente (RL) ----------------
@@ -148,11 +175,11 @@ class Aventura:
             j.hp = max(0, j.hp - d); j.veneno -= 1
             mensajes.append(f"El veneno te quita {d} HP.")
         if e["sangrado"] > 0:
-            d = max(1, int(e["hp_max"] * DANO_SANGRADO_FRAC))
+            d = e["sangrado_dano"]  # fijo: no crece con el HP del enemigo
             e["hp"] = max(0, e["hp"] - d); e["sangrado"] -= 1
             mensajes.append(f"{e['nombre']} sangra: -{d} HP.")
         if e["veneno"] > 0:
-            d = max(1, int(e["hp_max"] * DANO_VENENO_FRAC))
+            d = e["veneno_dano"]
             e["hp"] = max(0, e["hp"] - d); e["veneno"] -= 1
             mensajes.append(f"El veneno daña a {e['nombre']}: -{d} HP.")
         return mensajes
@@ -204,10 +231,14 @@ class Aventura:
             else:
                 mensajes.append("No te quedan pociones.")
         elif accion_jugador in (ATACAR, ESPECIAL) and move_jugador is not None:
-            if move_jugador["mana"] > 0 and j.mana < move_jugador["mana"]:
+            if j.en_recarga(move_jugador):
+                mensajes.append(f"{move_jugador['nombre']} aún se está recargando.")
+            elif move_jugador["mana"] > 0 and j.mana < move_jugador["mana"]:
                 mensajes.append(f"No tienes mana para {move_jugador['nombre']}.")
             else:
                 j.mana -= move_jugador["mana"]
+                if move_jugador.get("prob_aturdir", 0) > 0:
+                    j.recarga[move_jugador["id"]] = RECARGA_ATURDIR
                 dano_j, crit_j = self._calcular_dano(j.ataque, move_jugador, j.prob_critico)
                 self.anim["fisico_j"] = move_jugador["tipo"] == "fisico"
                 self.anim["magico_j"] = move_jugador["tipo"] == "magico"
@@ -245,9 +276,11 @@ class Aventura:
         if dano_j > 0 and move_jugador is not None:
             if self.rng.random() < move_jugador.get("prob_sangrado", 0):
                 e["sangrado"] = DURACION_SANGRADO
+                e["sangrado_dano"] = max(1, round(j.ataque * SANGRADO_FRAC_ATAQUE))
                 mensajes.append(f"¡{e['nombre']} queda Sangrando!")
             if self.rng.random() < move_jugador.get("prob_veneno", 0):
                 e["veneno"] = DURACION_VENENO
+                e["veneno_dano"] = max(1, round(j.ataque * VENENO_FRAC_ATAQUE))
                 mensajes.append(f"¡{e['nombre']} queda Envenenado!")
             if self.rng.random() < move_jugador.get("prob_aturdir", 0):
                 e["aturdido"] = True
@@ -257,6 +290,8 @@ class Aventura:
             mensajes.append("¡Quedas Sangrando!")
 
         j.mana = min(j.mana_max, j.mana + 1)
+        # las recargas avanzan un turno (la recien usada queda bloqueada el turno siguiente)
+        j.recarga = {k: v - 1 for k, v in j.recarga.items() if v - 1 > 0}
         self.log = "  ".join(mensajes)
         self._revisar_fin()
 
@@ -428,7 +463,11 @@ class InterfazAventura:
             m = catalogo[move_id]
             y = y0 - i * 1.8
             costo = f"  (-{m['mana']} mana)" if m["mana"] > 0 else ""
-            self.ax.text(5, y, m["nombre"] + costo, color="white", fontsize=11, ha="center", weight="bold")
+            espera = j.recarga.get(m["id"], 0)
+            if espera > 0:
+                costo += f"  [recarga: {espera} turno]"
+            self.ax.text(5, y, m["nombre"] + costo, color="#8a7f99" if espera > 0 else "white",
+                         fontsize=11, ha="center", weight="bold")
             self.ax.text(5, y - 0.45, m["desc"], color="#d8cce8", fontsize=8, ha="center", va="top")
         self._redibujar()
 
@@ -438,6 +477,10 @@ class InterfazAventura:
         for i, move_id in enumerate(ids):
             m = catalogo[move_id]
             x = 0.06 + i * (0.88 / max(n, 1))
+            if j.en_recarga(m):  # recargando: boton apagado, no se puede elegir
+                self._crear_boton([x, y_base, 0.86 / max(n, 1) - 0.02, alto_b], m["nombre"],
+                                   lambda ev: None, color="#2a2030", hover="#2a2030")
+                continue
             self._crear_boton([x, y_base, 0.86 / max(n, 1) - 0.02, alto_b], m["nombre"],
                                lambda ev, mv=m, tp=tipo: self._ejecutar_ataque(mv, tp))
         self._crear_boton([0.75, 0.0, 0.20, 0.07], "Volver", lambda ev: self._mostrar_menu_principal())
@@ -486,10 +529,20 @@ class InterfazAventura:
 
             self.juego.draw(self.ax, frame_t=t, atacando_j=atacando_j, atacando_e=atacando_e,
                              magia_j=magia_j, golpe_j=golpe_j, golpe_e=golpe_e)
-            plt.pause(0.035)
+            self._refrescar(0.035)
 
         self.juego.draw(self.ax, frame_t=6.0)  # reposo: nada de animacion queda "pegada"
-        plt.pause(0.05)
+        self._refrescar(0.05)
+
+    def _refrescar(self, segundos):
+        """Dibuja y procesa eventos de la GUI SIN abrir un bucle de eventos
+        anidado. _animar() se llama desde dentro del callback de un boton
+        (p.ej. al pulsar Atacar), y usar plt.pause() ahi reentra el bucle de
+        eventos de Tk -> los clics dejaban de registrarse a la primera y el
+        boton "Continuar" necesitaba varios intentos para reaccionar."""
+        self.fig.canvas.draw_idle()
+        self.fig.canvas.flush_events()
+        time.sleep(segundos)
 
     def _mostrar_piso_limpio(self):
         self._limpiar_botones()

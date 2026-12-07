@@ -42,17 +42,20 @@ function crearPersonaje(claseId) {
     hpMax: Math.trunc(B.hp * c.hp_mult), hp: 0, manaMax: Math.trunc(B.mana * c.mana_mult), mana: 0,
     ataque: Math.round(B.ataque * c.ataque_mult), defensa: Math.round(B.defensa * c.defensa_mult),
     probCritico: c.prob_critico, pociones: 3, sangrado: 0, veneno: 0, aturdido: false, defendiendo: false,
+    recarga: {},
   };
 }
 function iniciarPersonaje(j) { j.hp = j.hpMax; j.mana = j.manaMax; }
+function enRecarga(j, move) { return (j.recarga[move.id] || 0) > 0; }
 
 function generarEnemigo(piso) {
   const ciclo = CFG.monstruosCiclo, tipo = ciclo[(piso - 1) % ciclo.length], vuelta = Math.floor((piso - 1) / ciclo.length);
-  const [hpBase, atkBase] = CFG.statsBaseMonstruo[tipo], escala = 1 + 0.16 * (piso - 1);
+  const [hpBase, atkBase] = CFG.statsBaseMonstruo[tipo], Q = CFG.aventuraEquilibrio;
+  const escala = 1 + Q.escalaEnemigo * (piso - 1), escalaAtk = 1 + Q.escalaAtaqueEnemigo * (piso - 1);
   const hp = Math.max(5, Math.trunc(hpBase * escala));
   const nombre = tipo[0].toUpperCase() + tipo.slice(1) + (vuelta > 0 ? ` (Nv.${vuelta + 1})` : "");
-  return { tipo, nombre, hp, hpMax: hp, ataque: Math.max(1, Math.trunc(atkBase * escala)), mana: 0, manaMax: 0,
-           pociones: 0, sangrado: 0, veneno: 0, aturdido: false, defendiendo: false };
+  return { tipo, nombre, hp, hpMax: hp, ataque: Math.max(1, Math.trunc(atkBase * Q.multAtaqueEnemigo * escalaAtk)), mana: 0, manaMax: 0,
+           pociones: 0, sangrado: 0, veneno: 0, sangradoDano: 1, venenoDano: 1, aturdido: false, defendiendo: false };
 }
 
 class Aventura {
@@ -64,10 +67,11 @@ class Aventura {
   }
   siguientePiso() {
     this.piso++;
-    const j = this.jugador;
-    j.hp = Math.min(j.hpMax, j.hp + Math.trunc(j.hpMax * 0.15));
-    j.mana = Math.min(j.manaMax, j.mana + Math.trunc(j.manaMax * 0.5));
-    if (this.piso % 3 === 0) j.pociones++;
+    const j = this.jugador, Q = CFG.aventuraEquilibrio;
+    j.hp = Math.min(j.hpMax, j.hp + Math.trunc(j.hpMax * Q.descansoHpFrac));
+    j.mana = Math.min(j.manaMax, j.mana + Math.trunc(j.manaMax * Q.descansoManaFrac));
+    if (this.piso % Q.pocionCadaPisos === 0) j.pociones++;
+    j.sangrado = 0; j.veneno = 0; j.aturdido = false; j.recarga = {};
     this.enemigo = generarEnemigo(this.piso); this.estado = "menu";
   }
   _estadoEnemigo() {                               // misma inversion de roles que aventura.py:_estado_enemigo
@@ -82,8 +86,8 @@ class Aventura {
     const msj = [], j = this.jugador, e = this.enemigo, S = CFG.estados;
     if (j.sangrado > 0) { const d = Math.max(1, Math.trunc(j.hpMax * S.danoSangradoFrac)); j.hp = Math.max(0, j.hp - d); j.sangrado--; msj.push(`Sangras: -${d} HP.`); }
     if (j.veneno > 0) { const d = Math.max(1, Math.trunc(j.hpMax * S.danoVenenoFrac)); j.hp = Math.max(0, j.hp - d); j.veneno--; msj.push(`El veneno te quita ${d} HP.`); }
-    if (e.sangrado > 0) { const d = Math.max(1, Math.trunc(e.hpMax * S.danoSangradoFrac)); e.hp = Math.max(0, e.hp - d); e.sangrado--; msj.push(`${e.nombre} sangra: -${d} HP.`); }
-    if (e.veneno > 0) { const d = Math.max(1, Math.trunc(e.hpMax * S.danoVenenoFrac)); e.hp = Math.max(0, e.hp - d); e.veneno--; msj.push(`El veneno daña a ${e.nombre}: -${d} HP.`); }
+    if (e.sangrado > 0) { const d = e.sangradoDano; e.hp = Math.max(0, e.hp - d); e.sangrado--; msj.push(`${e.nombre} sangra: -${d} HP.`); }
+    if (e.veneno > 0) { const d = e.venenoDano; e.hp = Math.max(0, e.hp - d); e.veneno--; msj.push(`El veneno daña a ${e.nombre}: -${d} HP.`); }
     return msj;
   }
   _calcularDano(ataqueBase, move, probCritico) {
@@ -105,9 +109,11 @@ class Aventura {
       if (j.pociones > 0) { j.pociones--; const curado = Math.trunc(j.hpMax * 0.4), antes = j.hp; j.hp = Math.min(j.hpMax, j.hp + curado); msj.push(`Bebes una poción y recuperas ${j.hp - antes} HP.`); }
       else msj.push("No te quedan pociones.");
     } else if ((accionJugador === ATACAR || accionJugador === ESPECIAL) && moveJugador) {
-      if (moveJugador.mana > 0 && j.mana < moveJugador.mana) msj.push(`No tienes mana para ${moveJugador.nombre}.`);
+      if (enRecarga(j, moveJugador)) msj.push(`${moveJugador.nombre} aún se está recargando.`);
+      else if (moveJugador.mana > 0 && j.mana < moveJugador.mana) msj.push(`No tienes mana para ${moveJugador.nombre}.`);
       else {
         j.mana -= moveJugador.mana;
+        if ((moveJugador.prob_aturdir || 0) > 0) j.recarga[moveJugador.id] = CFG.aventuraEquilibrio.recargaAturdir;
         [danoJ, critJ] = this._calcularDano(j.ataque, moveJugador, j.probCritico);
         this.anim.fisicoJ = moveJugador.tipo === "fisico"; this.anim.magicoJ = moveJugador.tipo === "magico";
         msj.push(`Usas ${moveJugador.nombre}: ${danoJ} de daño` + (critJ ? " ¡CRÍTICO!" : "") + ".");
@@ -124,15 +130,22 @@ class Aventura {
     e.hp = Math.max(0, e.hp - danoJ); j.hp = Math.max(0, j.hp - danoE);
     this.anim.golpeJ = danoE > 0; this.anim.golpeE = danoJ > 0;
 
-    const S = CFG.estados;
+    const S = CFG.estados, Q = CFG.aventuraEquilibrio;
     if (danoJ > 0 && moveJugador) {
-      if (rand() < (moveJugador.prob_sangrado || 0)) { e.sangrado = S.duracionSangrado; msj.push(`¡${e.nombre} queda Sangrando!`); }
-      if (rand() < (moveJugador.prob_veneno || 0)) { e.veneno = S.duracionVeneno; msj.push(`¡${e.nombre} queda Envenenado!`); }
+      if (rand() < (moveJugador.prob_sangrado || 0)) {
+        e.sangrado = S.duracionSangrado; e.sangradoDano = Math.max(1, Math.round(j.ataque * Q.sangradoFracAtaque));
+        msj.push(`¡${e.nombre} queda Sangrando!`);
+      }
+      if (rand() < (moveJugador.prob_veneno || 0)) {
+        e.veneno = S.duracionVeneno; e.venenoDano = Math.max(1, Math.round(j.ataque * Q.venenoFracAtaque));
+        msj.push(`¡${e.nombre} queda Envenenado!`);
+      }
       if (rand() < (moveJugador.prob_aturdir || 0)) { e.aturdido = true; msj.push(`¡${e.nombre} queda Aturdido!`); }
     }
     if (danoE > 0 && rand() < 0.15) { j.sangrado = S.duracionSangrado; msj.push("¡Quedas Sangrando!"); }
 
     j.mana = Math.min(j.manaMax, j.mana + 1);
+    j.recarga = Object.fromEntries(Object.entries(j.recarga).map(([k, v]) => [k, v - 1]).filter(([, v]) => v > 0));
     this.log = msj.join("  ");
     this._revisarFin();
   }

@@ -115,7 +115,12 @@ class Environment:
         self.enemigo_aturdido = False
 
     def get_state(self):
-        """Estado discreto para la tabla Q: (sala, hp_heroe, hp_enemigo, mana, pociones)."""
+        """Estado discreto para la tabla Q: (sala, hp_heroe, hp_enemigo, mana, pociones).
+
+        Los valores continuos (HP, mana) se agrupan en pocas casillas ("buckets")
+        para que la tabla Q sea pequeña y el agente generalice: 40 y 41 de HP
+        son "casi lo mismo". Combinaciones posibles: 6 salas x 5 x 5 x 3 x 4 = 1800
+        (en el entrenamiento solo aparecen unas 560)."""
         return (
             self.sala_idx,
             bucket(self.hp, self.hp_max, 5),
@@ -141,6 +146,20 @@ class Environment:
         return recompensa
 
     def step(self, accion):
+        """Ejecuta UN turno con la accion elegida y devuelve (estado, recompensa, terminado).
+
+        FUNCION DE RECOMPENSA (lo que el agente intenta maximizar):
+          -0.02   por cada turno (premia terminar rapido)
+          +0.15   por cada punto de daño que hace al enemigo (incluye sangrado/veneno)
+          -0.10   por cada punto de daño que recibe
+          +0.10   por cada HP curado con pocion (-0.3 si se desperdicia con la vida casi llena)
+          -0.5    si intenta Especial sin mana o Curar sin pociones (accion invalida)
+          +6      al derrotar a un enemigo
+          +20     al despejar toda la mazmorra (victoria)
+          -10     al morir
+          -5      si un combate dura mas de 40 turnos (evita bucles eternos)
+        El enemigo en este entorno NO aprende: sigue una regla simple (ataca siempre).
+        """
         if self.dungeon_terminada:
             raise RuntimeError("La mazmorra ya termino, llama a reset().")
 

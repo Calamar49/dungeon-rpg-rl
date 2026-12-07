@@ -30,6 +30,20 @@
       <h2>⚔️ Duelo</h2>
       <p>Un combate directo, <b>1 contra 1</b>, contra el agente ya entrenado, sin clases ni mazmorra: solo tú y la misma "tabla Q" que aprendió recorriendo la mazmorra.</p>
     </button>
+    <button class="tarjetaModo" id="btnModoTabla" type="button">
+      <h2>📊 Tabla Q</h2>
+      <p>Mira por dentro lo que el agente aprendió: para cada sala y nivel de maná/pociones, qué acción prefiere según tu HP y el del enemigo.</p>
+    </button>
+  </section>
+
+  <section id="areaTablaQ">
+    <div class="barraSuperior">
+      <button class="btnVolver" id="btnVolverTabla" type="button">← Elegir otro modo</button>
+    </div>
+    <p class="explicacionTabla">Cada celda es un estado <code>(sala, HP tuyo, HP enemigo, maná, pociones)</code> de la tabla Q. El color muestra la acción con el valor Q más alto que el agente aprendió para ese estado durante el entrenamiento; las celdas grises son estados que nunca se visitaron (no hay datos → el agente ataca por defecto).</p>
+    <div class="controlesTabla" id="controlesTabla"></div>
+    <div id="gridTablaQ"></div>
+    <div class="leyendaTabla" id="leyendaTabla"></div>
   </section>
 
   <section id="areaJuego">
