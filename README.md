@@ -14,6 +14,7 @@ imágenes ni assets descargados de internet.
   estados (Sangrado, Veneno, Aturdido), niveles y maná.
 - `agent.py` — el agente de Q-Learning (tabla Q, política epsilon-greedy,
   actualización por ecuación de Bellman).
+- `ENTRENAMIENTO_RL.md` — explicación del entrenamiento por refuerzo (estados, recompensas, Bellman).
 - `train.py` — entrena al agente (40 000 episodios) y genera
   `entrenamiento.png` con las curvas de progreso y `q_table.pkl` con la
   tabla aprendida.

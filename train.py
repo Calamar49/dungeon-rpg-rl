@@ -5,49 +5,63 @@ Muestra con Matplotlib como mejora la tasa de victorias y el puntaje.
 
 Uso:
     py -3.10 train.py
+
+Bucle de entrenamiento (el corazon del aprendizaje por refuerzo):
+    por cada episodio (una corrida completa de la mazmorra):
+        estado = reset()
+        mientras no termine:
+            accion = agente.decidir_accion(estado)          # epsilon-greedy
+            nuevo_estado, recompensa, fin = env.step(accion) # el entorno responde
+            agente.actualizar(...)                           # Bellman: aprende de ese paso
+        agente.decaer_epsilon()                              # explora un poco menos
 """
 import os
 import numpy as np
 import matplotlib
-matplotlib.use("Agg")
+matplotlib.use("Agg")  # backend sin ventana: solo guarda la imagen
 import matplotlib.pyplot as plt
 
 from environment import Environment, N_SALAS
 from agent import Agente
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-RUTA_Q_TABLE = os.path.join(BASE_DIR, "q_table.pkl")
-RUTA_GRAFICO = os.path.join(BASE_DIR, "entrenamiento.png")
+RUTA_Q_TABLE = os.path.join(BASE_DIR, "q_table.pkl")        # salida: la politica aprendida
+RUTA_GRAFICO = os.path.join(BASE_DIR, "entrenamiento.png")  # salida: curvas de aprendizaje
 
-N_EPISODIOS = 40000
-VENTANA = 500
+N_EPISODIOS = 40000   # corridas de mazmorra para entrenar
+VENTANA = 500         # tamaño de la media movil para suavizar las curvas
 
 
 def simulacion():
     env = Environment()
     agente = Agente()
 
+    # historiales por episodio, para graficar el progreso
     recompensas = []
     salas_superadas = []
     victorias = []
 
     for episodio in range(1, N_EPISODIOS + 1):
-        estado = env.reset()
+        estado = env.reset()          # nueva corrida: heroe nivel 1, sala 0
         recompensa_total = 0.0
         terminado = False
 
         while not terminado:
+            # 1) el agente elige (al inicio casi todo al azar, luego explota lo aprendido)
             accion = agente.decidir_accion(estado)
+            # 2) el entorno ejecuta el turno y devuelve estado nuevo + recompensa
             siguiente_estado, recompensa, terminado = env.step(accion)
+            # 3) el agente corrige Q(estado, accion) con la ecuacion de Bellman
             agente.actualizar(estado, accion, recompensa, siguiente_estado, terminado)
             estado = siguiente_estado
             recompensa_total += recompensa
 
-        agente.decaer_epsilon()
+        agente.decaer_epsilon()       # menos exploracion en el siguiente episodio
         recompensas.append(recompensa_total)
         salas_superadas.append(env.sala_idx)
         victorias.append(1 if env.victoria_total else 0)
 
+        # cada 2000 episodios se imprime un resumen de los ultimos 500
         if episodio % 2000 == 0:
             tasa_victoria = np.mean(victorias[-VENTANA:]) * 100
             prom_salas = np.mean(salas_superadas[-VENTANA:])
@@ -63,6 +77,7 @@ def simulacion():
 
 
 def media_movil(valores, ventana):
+    """Promedio de los ultimos `ventana` valores: suaviza una curva muy ruidosa."""
     valores = np.array(valores, dtype=float)
     if len(valores) < ventana:
         return valores
@@ -71,6 +86,7 @@ def media_movil(valores, ventana):
 
 
 def graficar_progreso(recompensas, salas_superadas, victorias):
+    """Genera entrenamiento.png: si el aprendizaje funciona, las tres curvas suben."""
     fig, axes = plt.subplots(1, 3, figsize=(16, 5))
 
     for ax, datos, color, titulo, ylabel in [
@@ -82,9 +98,9 @@ def graficar_progreso(recompensas, salas_superadas, victorias):
         if ax is axes[2]:
             ax.plot(np.arange(len(mm)) + VENTANA - 1, mm, color=color, linewidth=2)
         else:
-            ax.plot(datos, color=color, alpha=0.25, linewidth=0.5)
+            ax.plot(datos, color=color, alpha=0.25, linewidth=0.5)  # datos crudos (ruido)
             ax.plot(np.arange(len(mm)) + VENTANA - 1, mm, color=color, linewidth=2,
-                    label=f"Media movil ({VENTANA})")
+                    label=f"Media movil ({VENTANA})")                 # tendencia
             ax.legend()
         ax.set_title(titulo)
         ax.set_xlabel("Episodio (corrida de mazmorra)")
