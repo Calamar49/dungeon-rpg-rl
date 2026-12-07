@@ -49,10 +49,10 @@ STATS_BASE_MONSTRUO = {
 HP_BASE, MANA_BASE, ATAQUE_BASE, DEFENSA_BASE = 40, 10, 7, 2
 
 # --- parametros de equilibrio (ajustables) ---
-ESCALA_ENEMIGO = 0.10        # cuanto crece el HP del enemigo por cada piso
-ESCALA_ATAQUE_ENEMIGO = 0.06 # cuanto crece el ataque del enemigo por cada piso
+ESCALA_ENEMIGO = 0.18        # cuanto crece el HP del enemigo por cada piso
+ESCALA_ATAQUE_ENEMIGO = 0.10 # cuanto crece el ataque del enemigo por cada piso
 MULT_ATAQUE_ENEMIGO = 0.85   # multiplicador general del ataque de los monstruos
-DESCANSO_HP_FRAC = 0.10      # % del HP maximo que recuperas al pasar de piso
+DESCANSO_HP_FRAC = 1.0       # % del HP maximo (1.0 = salud completa) que recuperas al pasar de piso
 DESCANSO_MANA_FRAC = 0.50    # % del mana maximo que recuperas al pasar de piso
 POCION_CADA_PISOS = 3        # ganas 1 pocion cada tantos pisos
 RECARGA_ATURDIR = 2          # turnos hasta poder repetir un ataque aturdidor (2 = bloqueado 1 turno)
