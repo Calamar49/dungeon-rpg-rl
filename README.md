@@ -15,7 +15,8 @@ imágenes ni assets descargados de internet.
 - `agent.py` — el agente de Q-Learning (tabla Q, política epsilon-greedy,
   actualización por ecuación de Bellman).
 - `ENTRENAMIENTO_RL.md` — explicación del entrenamiento por refuerzo (estados, recompensas, Bellman).
-- `train.py` — entrena al agente (40 000 episodios) y genera
+- `train_enemigo.py` — entrena al ENEMIGO del modo Aventura (Q-Learning, ver `ENTRENAMIENTO_RL.md`).
+- `train.py` — entrena al héroe (40 000 episodios) y genera
   `entrenamiento.png` con las curvas de progreso y `q_table.pkl` con la
   tabla aprendida.
 - `sprites.py` — todo el arte de los personajes y efectos, dibujado con
@@ -138,3 +139,8 @@ contenido es generado por código propio (sin descargas de terceros).
 - Guerrero: recibe 50 % menos de daño.
 - Mago: 50 % de probabilidad de esquivar el siguiente golpe.
 - Pícaro: ambos, más suaves (30 % de esquivar y 30 % menos de daño).
+
+## Enemigo con aprendizaje por refuerzo propio (modo Aventura)
+`train_enemigo.py` entrena un agente que juega **como el enemigo** (Atacar / Defenderse / Embestir) con las reglas reales del Aventura, contra jugadores simulados de 6 estilos. Su estado incluye tus dos últimas acciones, y en la partida sigue aprendiendo de ti. `aventura.py` carga `q_table_enemigo.pkl`. Detalles y resultados en `ENTRENAMIENTO_RL.md`.
+
+`web-aventura/` es la versión de un solo archivo del modo Aventura con este enemigo (la que está desplegada en Netlify de Brayan). La carpeta `web/` es la versión de Calamar49 y todavía usa el enemigo anterior.

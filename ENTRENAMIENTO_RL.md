@@ -25,8 +25,20 @@ Es la parte central del proyecto. Archivos: `environment.py` (el mundo y las rec
 pip install -r requirements.txt
 python train.py        # entrena, guarda q_table.pkl y entrenamiento.png
 python demo.py         # ver al agente jugar con lo aprendido
-python aventura.py     # modo Aventura jugable (el enemigo consulta la tabla Q)
+python aventura.py     # modo Aventura jugable (ver el enemigo más abajo)
 ```
 
-## Cómo se usa en el juego
-En `aventura.py` el enemigo carga `q_table.pkl` y elige su acción con ε = 0 (solo explota lo aprendido). Consulta el estado espejo `(0, HP enemigo, HP jugador, 0, 0)`. **Ese estado no aparece en la tabla entrenada**, así que en la práctica el enemigo siempre cae al valor por defecto (Atacar). Para que use la política aprendida habría que entrenar un agente con ese estado (un entorno donde el agente sea el enemigo).
+## Entrenamiento del ENEMIGO del modo Aventura (`train_enemigo.py`)
+`train.py` entrena al **héroe** en un entorno aparte; esa tabla (`q_table.pkl`) no se usa en el modo Aventura. Para que el enemigo del Aventura aprenda de verdad hay un segundo entrenamiento:
+- **Agente:** el enemigo. Acciones: Atacar, Defenderse (recibe la mitad del daño) y Embestir (+60 % de daño, pero recibe +25 %).
+- **Estado:** vida del enemigo, vida del jugador y las **dos últimas acciones del jugador** (así puede aprender patrones: "después de curarse suele atacar").
+- **Recompensa:** +0.15 por daño al jugador, -0.10 por daño recibido, +8 si gana y -8 si pierde.
+- **Entorno:** las reglas reales de `aventura.py`, contra jugadores simulados de 6 estilos (agresivo, defensivo, curandero, cíclico, "fuerte" y aleatorio) con las 3 clases y pisos 1–9. 30 000 peleas, unos 7 segundos.
+- **Resultado:** `q_table_enemigo.pkl` y `entrenamiento_enemigo.png`. Frente al enemigo que solo ataca, el entrenado gana 5–8 puntos porcentuales más de peleas en todos los estilos.
+- **En el juego:** `aventura.py` carga `q_table_enemigo.pkl` y el enemigo **sigue aprendiendo durante la partida** (`APRENDE_EN_JUEGO`), adaptándose a tu forma de jugar. Limitación: lo aprendido en una partida no se guarda al cerrarla.
+
+## Reproducir
+```
+python train_enemigo.py   # entrena al enemigo
+python aventura.py        # juega contra el enemigo entrenado
+```

@@ -7,8 +7,8 @@ con seleccion de clase de personaje antes de empezar.
 - Al elegir "Atacar" o "Especial" se abre un submenu con los ataques
   especificos disponibles para tu clase (cada uno con su propio texto,
   animacion y probabilidad de provocar Sangrado/Veneno/Aturdido).
-- El enemigo decide su accion con la tabla Q entrenada por Aprendizaje por
-  Refuerzo (el mismo "cerebro" que aprendio recorriendo la mazmorra), y su
+- El enemigo decide su accion con SU PROPIA tabla Q (train_enemigo.py), entrenada por Aprendizaje por
+  Refuerzo contra jugadores simulados: observa tus ultimas jugadas, sigue aprendiendo en la partida, y su
   turno se resuelve y se anima en el MISMO turno que el tuyo (simultaneo).
 - Al derrotar un enemigo subes de piso; la mazmorra continua para siempre,
   cada vez mas dificil. El marcador final es "hasta que piso llegaste".
@@ -24,7 +24,7 @@ import matplotlib.pyplot as plt
 from matplotlib.widgets import Button
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-RUTA_Q_TABLE = os.path.join(BASE_DIR, "q_table.pkl")
+RUTA_Q_ENEMIGO = os.path.join(BASE_DIR, "q_table_enemigo.pkl")  # cerebro del ENEMIGO (lo genera train_enemigo.py)
 
 from ataques import CLASES, ATAQUES_FISICOS, ATAQUES_MAGICOS, TODOS_LOS_ATAQUES
 from environment import (ATACAR, DEFENDER, ESPECIAL, CURAR, bucket,
@@ -34,6 +34,18 @@ from sprites import (dibujar_heroe, dibujar_monstruo, dibujar_barra_hp, dibujar_
                       dibujar_impacto, dibujar_efecto_magico, dibujar_estado_sangrado,
                       dibujar_estado_veneno, dibujar_estado_aturdido)
 from agent import Agente
+
+# --- cerebro del enemigo (aprendizaje por refuerzo) ---
+# Acciones que puede elegir el enemigo en su turno:
+E_ATACAR, E_DEFENDER, E_EMBESTIDA = 0, 1, 2
+N_ACCIONES_ENEMIGO = 3
+NOMBRES_ACCION_ENEMIGO = ["Ataca", "Se defiende", "Embiste"]
+EMBESTIDA_MULT = 1.6         # la embestida pega 60% mas fuerte...
+EMBESTIDA_EXPUESTO = 1.25    # ...pero deja al enemigo expuesto: recibe 25% mas de daño ese turno
+DEFENSA_ENEMIGO_MULT = 0.5   # defenderse reduce a la mitad el daño que recibe
+EPS_JUEGO = 0.05             # en partida casi siempre explota lo aprendido (5% de variacion)
+ALPHA_JUEGO = 0.10           # velocidad con la que se adapta A TI durante la partida
+APRENDE_EN_JUEGO = True      # si True, el enemigo sigue aprendiendo de tus jugadas mientras juegas
 
 try:
     import musica
@@ -49,8 +61,8 @@ STATS_BASE_MONSTRUO = {
 HP_BASE, MANA_BASE, ATAQUE_BASE, DEFENSA_BASE = 40, 10, 7, 2
 
 # --- parametros de equilibrio (ajustables) ---
-ESCALA_ENEMIGO = 0.22        # cuanto crece el HP del enemigo por cada piso
-ESCALA_ATAQUE_ENEMIGO = 0.12 # cuanto crece el ataque del enemigo por cada piso
+ESCALA_ENEMIGO = 0.19        # cuanto crece el HP del enemigo por cada piso
+ESCALA_ATAQUE_ENEMIGO = 0.105 # cuanto crece el ataque del enemigo por cada piso
 MULT_ATAQUE_ENEMIGO = 0.85   # multiplicador general del ataque de los monstruos
 DESCANSO_HP_FRAC = 1.0       # % del HP maximo (1.0 = salud completa) que recuperas al pasar de piso
 DESCANSO_MANA_FRAC = 0.50    # % del mana maximo que recuperas al pasar de piso
@@ -104,10 +116,14 @@ class Personaje:
 
 
 class Aventura:
-    def __init__(self):
+    def __init__(self, agente=None):
         self.rng = np.random.default_rng()
-        self.agente = Agente(epsilon=0.0)
-        self.agente.cargar(RUTA_Q_TABLE)
+        if agente is None:
+            agente = Agente(n_acciones=N_ACCIONES_ENEMIGO, alpha=ALPHA_JUEGO, epsilon=EPS_JUEGO)
+            if os.path.exists(RUTA_Q_ENEMIGO):
+                agente.cargar(RUTA_Q_ENEMIGO)
+        self.agente = agente
+        self.hist_j = [0, 0]  # ultimas 2 acciones del jugador (el enemigo "observa tus patrones")
         self.jugador = None
         self.piso = 1
         self.enemigo = None
@@ -122,6 +138,7 @@ class Aventura:
         self.jugador = Personaje(clase_id)
         self.piso = 1
         self.enemigo = generar_enemigo(self.piso)
+        self.hist_j = [0, 0]
         self.log = f"Entras a la mazmorra infinita como {self.jugador.clase['nombre']}."
         self.estado = "menu"
 
@@ -141,25 +158,33 @@ class Aventura:
         j.aturdido = False
         j.recarga = {}
         self.enemigo = generar_enemigo(self.piso)
+        self.hist_j = [0, 0]
         self.log = (f"Piso {self.piso}. Descansas: +{j.hp - hp0} HP, +{j.mana - mp0} MP.{extra}")
         self.estado = "menu"
 
     # ---------------- estado para el agente (RL) ----------------
 
     def _estado_enemigo(self):
+        """Lo que el enemigo 've': su vida, tu vida y TUS DOS ULTIMAS ACCIONES
+        (0 nada/aturdido, 1 atacar, 2 defender, 3 especial, 4 curar). Con eso puede
+        aprender patrones tuyos, p. ej. 'despues de curarse siempre ataca'."""
         return (
-            0,
-            bucket(self.enemigo["hp"], self.enemigo["hp_max"], 5),
-            bucket(self.jugador.hp, self.jugador.hp_max, 5),
-            0,  # el enemigo nunca tiene mana -> nunca podra pagar "Especial"
-            0,  # ni pociones -> nunca "Curar"
+            bucket(self.enemigo["hp"], self.enemigo["hp_max"], 4),
+            bucket(self.jugador.hp, self.jugador.hp_max, 4),
+            self.hist_j[0], self.hist_j[1],
         )
 
     def _accion_enemigo(self):
-        a = self.agente.decidir_accion(self._estado_enemigo())
-        if a in (ESPECIAL, CURAR):  # el enemigo no tiene mana/pociones: improvisa un ataque
-            a = ATACAR
-        return a
+        return self.agente.decidir_accion(self._estado_enemigo())
+
+    def _recompensa_enemigo(self, dano_hecho, dano_recibido):
+        """Recompensa del enemigo: premia dañarte y ganar, castiga recibir daño y perder."""
+        r = -0.02 + 0.15 * dano_hecho - 0.10 * dano_recibido
+        if self.jugador.hp <= 0:
+            r += 8.0
+        if self.enemigo["hp"] <= 0:
+            r -= 8.0
+        return r
 
     # ---------------- resolver un turno completo ----------------
 
@@ -205,12 +230,14 @@ class Aventura:
             self._revisar_fin()
             return
 
+        estado_prev = self._estado_enemigo()
         accion_enemigo = self._accion_enemigo()
         # el enemigo usa un ataque "generico" de su tipo (los monstruos no eligen moves especificos)
         move_enemigo = ATAQUES_FISICOS["golpe"]
 
         j.defendiendo = False
         e["defendiendo"] = False
+        aturdido_j, aturdido_e = j.aturdido, e["aturdido"]
         dano_j = dano_e = 0
         crit_j = crit_e = False
 
@@ -256,18 +283,26 @@ class Aventura:
         if e["aturdido"]:
             e["aturdido"] = False
             mensajes.append(f"{e['nombre']} esta aturdido y no actua.")
-        elif accion_enemigo == DEFENDER:
+        elif accion_enemigo == E_DEFENDER:
             e["defendiendo"] = True
             mensajes.append(f"{e['nombre']} se pone en guardia.")
         else:
             dano_e, crit_e = self._calcular_dano(e["ataque"], move_enemigo, 0.08)
             self.anim["fisico_e"] = True
-            self.anim["nombre_mov_e"] = "Ataca"
-            mensajes.append(f"{e['nombre']} ataca: {dano_e} de daño" + (" ¡CRÍTICO!" if crit_e else "") + ".")
+            if accion_enemigo == E_EMBESTIDA:
+                dano_e = int(dano_e * EMBESTIDA_MULT)
+                e["expuesto"] = True
+                self.anim["nombre_mov_e"] = "Embiste"
+                mensajes.append(f"{e['nombre']} embiste: {dano_e} de daño" + (" ¡CRÍTICO!" if crit_e else "") + ".")
+            else:
+                self.anim["nombre_mov_e"] = "Ataca"
+                mensajes.append(f"{e['nombre']} ataca: {dano_e} de daño" + (" ¡CRÍTICO!" if crit_e else "") + ".")
 
         # --- mitigacion por defensa ---
         if e["defendiendo"]:
-            dano_j = max(0, dano_j - 4)
+            dano_j = int(dano_j * DEFENSA_ENEMIGO_MULT)
+        elif e.pop("expuesto", False):
+            dano_j = int(dano_j * EMBESTIDA_EXPUESTO)
         dano_e = max(0, dano_e - j.defensa)
         if j.defendiendo and dano_e > 0:
             # Defender depende de la clase: reduccion % de daño y/o chance de esquivar
@@ -298,6 +333,14 @@ class Aventura:
         if dano_e > 0 and self.rng.random() < 0.15:
             j.sangrado = DURACION_SANGRADO
             mensajes.append("¡Quedas Sangrando!")
+
+        # --- el enemigo aprende de lo que acaba de pasar (aprendizaje por refuerzo) ---
+        decidio = not (estado_prev is None or aturdido_e)
+        self.hist_j = [self.hist_j[1], 0 if aturdido_j else {ATACAR: 1, DEFENDER: 2, ESPECIAL: 3, CURAR: 4}.get(accion_jugador, 0)]
+        if APRENDE_EN_JUEGO and decidio:
+            terminado = j.hp <= 0 or e["hp"] <= 0
+            self.agente.actualizar(estado_prev, accion_enemigo, self._recompensa_enemigo(dano_e, dano_j),
+                                   self._estado_enemigo(), terminado)
 
         j.mana = min(j.mana_max, j.mana + 1)
         # las recargas avanzan un turno (la recien usada queda bloqueada el turno siguiente)
