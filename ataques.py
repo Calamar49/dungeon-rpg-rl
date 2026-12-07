@@ -46,13 +46,13 @@ CLASES = {
              "cuerpo a cuerpo, pero pega muy duro y casi nunca falla un critico (20%)."),
     "mago": dict(
         id="mago", nombre="Mago",
-        ataque_mult=0.8, defensa_mult=0.8, mana_mult=2.0, hp_mult=0.85, prob_critico=0.05,
+        ataque_mult=1.15, defensa_mult=1.1, mana_mult=2.4, hp_mult=1.1, prob_critico=0.05,
         fisicos=["golpe_debil"], magicos=["bola_fuego", "toque_venenoso", "onda_aturdidora"],
-        desc="Fragil (-20% HP, -20% defensa) pero con el doble de mana. Solo usa\n"
-             "hechizos, y tiene el catalogo mas variado: fuego, veneno y aturdimiento."),
+        desc="Mucho mana (x2.4) y el catalogo mas variado: fuego, veneno y aturdimiento.\n"
+             "Solo usa hechizos; sin mana apenas pega, asi que administralo bien."),
     "picaro": dict(
         id="picaro", nombre="Picaro",
-        ataque_mult=1.0, defensa_mult=0.95, mana_mult=1.1, hp_mult=1.0, prob_critico=0.30,
+        ataque_mult=1.05, defensa_mult=0.95, mana_mult=1.1, hp_mult=1.0, prob_critico=0.30,
         fisicos=["golpe", "estocada_sangrante"], magicos=["toque_venenoso"],
         desc="Equilibrado, con la MAYOR probabilidad de critico (30%). Combina\n"
              "ataques fisicos y un hechizo de veneno para un estilo versatil."),

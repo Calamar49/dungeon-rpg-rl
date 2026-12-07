@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mazmorra Infinita — RPG con Aprendizaje por Refuerzo</title>
+<style>
+  :root { --bg:#1b1424; --panel:#2a1f3a; --borde:#5a4a73; --oro:#ffd27f; --txt:#f1f1f1; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#120b1a; color:var(--txt); font-family:"Segoe UI",system-ui,sans-serif;
+         display:flex; justify-content:center; min-height:100vh; }
+  #juego { width:100%; max-width:640px; padding:10px; }
+  h1 { font-size:18px; color:var(--oro); text-align:center; margin:4px 0 8px; }
+  canvas { width:100%; max-height:58vh; object-fit:contain; display:block; background:var(--bg); border:2px solid var(--borde); border-radius:10px; }
+  #log { min-height:64px; margin:8px 0; padding:8px 10px; background:#120b1a; border:1px solid var(--borde);
+         border-radius:8px; font-size:14px; line-height:1.35; }
+  #botones { display:grid; gap:8px; grid-template-columns:repeat(4,1fr); }
+  #botones.sub { grid-template-columns:1fr; }
+  button { background:#3a2a52; color:#fff; border:1px solid var(--borde); border-radius:8px; padding:12px 6px;
+           font-size:15px; cursor:pointer; font-family:inherit; }
+  button:hover:not(:disabled) { background:#5a4a73; }
+  button:disabled { background:#2a2030; color:#8a7f99; cursor:not-allowed; }
+  button small { display:block; font-size:12px; color:#d8cce8; margin-top:2px; }
+  .clase { text-align:left; padding:12px 14px; }
+  .clase b { color:var(--oro); font-size:17px; }
+  #tools { display:flex; justify-content:space-between; font-size:12px; color:#a99bc0; margin-top:8px; }
+  #tools button { padding:4px 10px; font-size:12px; }
+  .titulo { grid-column:1/-1; text-align:center; color:var(--oro); font-weight:bold; }
+  .full { grid-column:1/-1; }
+</style>
+</head>
+<body>
+<div id="juego">
+  <h1>⚔️ Mazmorra Infinita — RPG con Aprendizaje por Refuerzo</h1>
+  <canvas id="c" width="640" height="640"></canvas>
+  <div id="log"></div>
+  <div id="botones"></div>
+  <div id="tools">
+    <span>Proyecto SIS070 · LOS CLAUDIOS · Universidad Andina del Cusco</span>
+    <button id="musica">🔇 Música</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ===================== datos del juego (port de ataques.py / aventura.py) ===================== */
+const ATAQUES_FISICOS = {
+  golpe: {id:"golpe", nombre:"Golpe", tipo:"fisico", dano_mult:1.0, mana:0, prob_sangrado:0.15, prob_veneno:0, prob_aturdir:0,
+          desc:"Ataque básico y confiable, buen daño parejo."},
+  estocada_sangrante: {id:"estocada_sangrante", nombre:"Estocada Sangrante", tipo:"fisico", dano_mult:0.8, mana:0,
+          prob_sangrado:0.55, prob_veneno:0, prob_aturdir:0, desc:"Menos daño directo, pero sangra casi seguro."},
+  golpe_aturdidor: {id:"golpe_aturdidor", nombre:"Golpe Aturdidor", tipo:"fisico", dano_mult:0.85, mana:0,
+          prob_sangrado:0, prob_veneno:0, prob_aturdir:0.30, desc:"Buena chance de aturdir al rival. Luego necesita recarga."},
+  golpe_debil: {id:"golpe_debil", nombre:"Golpe Débil", tipo:"fisico", dano_mult:0.5, mana:0,
+          prob_sangrado:0.05, prob_veneno:0, prob_aturdir:0, desc:"Un mago no pelea bien cuerpo a cuerpo."},
+};
+const ATAQUES_MAGICOS = {
+  bola_fuego: {id:"bola_fuego", nombre:"Bola de Fuego", tipo:"magico", dano_mult:1.3, mana:4,
+          prob_sangrado:0, prob_veneno:0, prob_aturdir:0, desc:"El hechizo de más daño directo."},
+  toque_venenoso: {id:"toque_venenoso", nombre:"Toque Venenoso", tipo:"magico", dano_mult:0.6, mana:3,
+          prob_sangrado:0, prob_veneno:0.65, prob_aturdir:0, desc:"Poco daño, pero envenena casi seguro."},
+  onda_aturdidora: {id:"onda_aturdidora", nombre:"Onda Aturdidora", tipo:"magico", dano_mult:0.7, mana:5,
+          prob_sangrado:0, prob_veneno:0, prob_aturdir:0.35, desc:"Puede dejar al rival sin turno. Luego necesita recarga."},
+};
+const CLASES = {
+  guerrero: {id:"guerrero", nombre:"Guerrero", ataque_mult:1.25, defensa_mult:1.25, mana_mult:0.6, hp_mult:1.20, prob_critico:0.20,
+    fisicos:["golpe","estocada_sangrante","golpe_aturdidor"], magicos:[],
+    desc:"Fuerte y resistente (+25% ataque, +25% defensa, +20% HP). Solo pelea cuerpo a cuerpo, pero pega muy duro y tiene 20% de crítico."},
+  mago: {id:"mago", nombre:"Mago", ataque_mult:1.15, defensa_mult:1.1, mana_mult:2.4, hp_mult:1.1, prob_critico:0.05,
+    fisicos:["golpe_debil"], magicos:["bola_fuego","toque_venenoso","onda_aturdidora"],
+    desc:"Mucho maná (x2.4) y el catálogo más variado: fuego, veneno y aturdimiento. Sin maná apenas pega, adminístralo bien."},
+  picaro: {id:"picaro", nombre:"Pícaro", ataque_mult:1.05, defensa_mult:0.95, mana_mult:1.1, hp_mult:1.0, prob_critico:0.30,
+    fisicos:["golpe","estocada_sangrante"], magicos:["toque_venenoso"],
+    desc:"Equilibrado, con la MAYOR probabilidad de crítico (30%). Combina ataques físicos y un hechizo de veneno."},
+};
+const MONSTRUOS_CICLO = ["slime","goblin","esqueleto","orco","wraith","dragon"];
+const STATS_BASE_MONSTRUO = {slime:[18,3], goblin:[25,5], esqueleto:[30,5], orco:[36,7], wraith:[40,8], dragon:[52,10]};
+const HP_BASE=40, MANA_BASE=10, ATAQUE_BASE=7, DEFENSA_BASE=2;
+const ESCALA_ENEMIGO=0.10, ESCALA_ATAQUE_ENEMIGO=0.06, MULT_ATAQUE_ENEMIGO=0.85;
+const DESCANSO_HP_FRAC=0.10, DESCANSO_MANA_FRAC=0.50, POCION_CADA_PISOS=3, RECARGA_ATURDIR=2;
+const SANGRADO_FRAC_ATAQUE=0.30, VENENO_FRAC_ATAQUE=0.35;
+const DURACION_SANGRADO=3, DURACION_VENENO=3, DANO_SANGRADO_FRAC=0.05, DANO_VENENO_FRAC=0.06;
+const ATACAR=0, DEFENDER=1, ESPECIAL=2, CURAR=3;
+
+/* tabla Q entrenada (qtable.json). Se consulta igual que en Python: estado espejo, argmax; estado desconocido -> ATACAR. */
+let QTABLE = {};
+fetch("qtable.json").then(r => r.json()).then(j => { QTABLE = j; }).catch(() => {});
+
+/* ===================== utilidades ===================== */
+const rnd = () => Math.random();
+function normal(mu, sigma) { const u = 1 - rnd(), v = rnd(); return mu + sigma * Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v); }
+const bucket = (valor, maximo, n) => maximo <= 0 ? 0 : Math.floor(Math.min(Math.max(valor/maximo, 0), 0.999) * n);
+const pyRound = x => { const r = Math.round(x); return (Math.abs(x % 1) === 0.5 && r % 2 !== 0) ? r - 1 : r; }; // redondeo bancario como Python
+
+function generarEnemigo(piso) {
+  const tipo = MONSTRUOS_CICLO[(piso-1) % MONSTRUOS_CICLO.length];
+  const vuelta = Math.floor((piso-1) / MONSTRUOS_CICLO.length);
+  const [hpB, atkB] = STATS_BASE_MONSTRUO[tipo];
+  const hp = Math.max(5, Math.floor(hpB * (1 + ESCALA_ENEMIGO*(piso-1))));
+  return { tipo, nombre: tipo[0].toUpperCase()+tipo.slice(1) + (vuelta>0 ? ` (Nv.${vuelta+1})` : ""),
+    hp, hp_max:hp, ataque: Math.max(1, Math.floor(atkB*MULT_ATAQUE_ENEMIGO*(1+ESCALA_ATAQUE_ENEMIGO*(piso-1)))),
+    sangrado:0, veneno:0, aturdido:false, defendiendo:false, sangrado_dano:1, veneno_dano:1 };
+}
+function nuevoPersonaje(claseId) {
+  const c = CLASES[claseId];
+  const hp_max = Math.floor(HP_BASE*c.hp_mult), mana_max = Math.floor(MANA_BASE*c.mana_mult);
+  return { clase_id:claseId, clase:c, hp_max, hp:hp_max, mana_max, mana:mana_max,
+    ataque: pyRound(ATAQUE_BASE*c.ataque_mult), defensa: pyRound(DEFENSA_BASE*c.defensa_mult),
+    prob_critico:c.prob_critico, pociones:3, sangrado:0, veneno:0, aturdido:false, defendiendo:false, recarga:{} };
+}
+
+/* ===================== lógica de combate ===================== */
+const G = { jugador:null, enemigo:null, piso:1, log:"", estado:"seleccion_clase", anim:{} };
+
+function elegirClase(id) {
+  G.jugador = nuevoPersonaje(id); G.piso = 1; G.enemigo = generarEnemigo(1);
+  G.log = `Entras a la mazmorra infinita como ${G.jugador.clase.nombre}.`; G.estado = "menu";
+}
+function siguientePiso() {
+  G.piso++; const j = G.jugador; const hp0 = j.hp, mp0 = j.mana;
+  j.hp = Math.min(j.hp_max, j.hp + Math.floor(j.hp_max*DESCANSO_HP_FRAC));
+  j.mana = Math.min(j.mana_max, j.mana + Math.floor(j.mana_max*DESCANSO_MANA_FRAC));
+  let extra = "";
+  if (G.piso % POCION_CADA_PISOS === 0) { j.pociones++; extra = " Encuentras una poción."; }
+  j.sangrado = j.veneno = 0; j.aturdido = false; j.recarga = {};
+  G.enemigo = generarEnemigo(G.piso);
+  G.log = `Piso ${G.piso}. Descansas: +${j.hp-hp0} HP, +${j.mana-mp0} MP.${extra}`; G.estado = "menu";
+}
+function accionEnemigo() {
+  const e = G.enemigo, j = G.jugador;
+  const clave = [0, bucket(e.hp,e.hp_max,5), bucket(j.hp,j.hp_max,5), 0, 0].join(",");
+  const q = QTABLE[clave]; let a = 0;
+  if (q) { let m = q[0]; for (let i = 1; i < 4; i++) if (q[i] > m) { m = q[i]; a = i; } }
+  return (a === ESPECIAL || a === CURAR) ? ATACAR : a;
+}
+function tickEstados() {
+  const m = [], j = G.jugador, e = G.enemigo;
+  if (j.sangrado>0) { const d=Math.max(1,Math.floor(j.hp_max*DANO_SANGRADO_FRAC)); j.hp=Math.max(0,j.hp-d); j.sangrado--; m.push(`Sangras: -${d} HP.`); }
+  if (j.veneno>0)   { const d=Math.max(1,Math.floor(j.hp_max*DANO_VENENO_FRAC)); j.hp=Math.max(0,j.hp-d); j.veneno--; m.push(`El veneno te quita ${d} HP.`); }
+  if (e.sangrado>0) { const d=e.sangrado_dano; e.hp=Math.max(0,e.hp-d); e.sangrado--; m.push(`${e.nombre} sangra: -${d} HP.`); }
+  if (e.veneno>0)   { const d=e.veneno_dano; e.hp=Math.max(0,e.hp-d); e.veneno--; m.push(`El veneno daña a ${e.nombre}: -${d} HP.`); }
+  return m;
+}
+function calcularDano(ataque, move, pc) {
+  const base = ataque*move.dano_mult;
+  let dano = Math.max(1, Math.trunc(normal(base, Math.max(0.6, base*0.18))));
+  const crit = rnd() < pc; if (crit) dano = Math.trunc(dano*1.8);
+  return [dano, crit];
+}
+const enRecarga = (j, mv) => (j.recarga[mv.id]||0) > 0;
+
+function jugarTurno(accion, mv) {
+  const j = G.jugador, e = G.enemigo; const m = tickEstados();
+  G.anim = {fisico_j:false, magico_j:false, fisico_e:false, golpe_j:false, golpe_e:false};
+  if (j.hp<=0 || e.hp<=0) { G.log = m.join("  "); revisarFin(); return; }
+  const accE = accionEnemigo(); const moveE = ATAQUES_FISICOS.golpe;
+  j.defendiendo = false; e.defendiendo = false;
+  let dj=0, de=0, cj=false, ce=false;
+  if (j.aturdido) { j.aturdido=false; m.push("¡Estás aturdido y no puedes actuar!"); }
+  else if (accion===DEFENDER) { j.defendiendo=true; m.push("Te pones en guardia."); }
+  else if (accion===CURAR) {
+    if (j.pociones>0) { j.pociones--; const a=j.hp; j.hp=Math.min(j.hp_max, j.hp+Math.floor(j.hp_max*0.4)); m.push(`Bebes una poción y recuperas ${j.hp-a} HP.`); }
+    else m.push("No te quedan pociones.");
+  } else if ((accion===ATACAR||accion===ESPECIAL) && mv) {
+    if (enRecarga(j,mv)) m.push(`${mv.nombre} aún se está recargando.`);
+    else if (mv.mana>0 && j.mana<mv.mana) m.push(`No tienes maná para ${mv.nombre}.`);
+    else {
+      j.mana -= mv.mana;
+      if (mv.prob_aturdir>0) j.recarga[mv.id] = RECARGA_ATURDIR;
+      [dj,cj] = calcularDano(j.ataque, mv, j.prob_critico);
+      G.anim.fisico_j = mv.tipo==="fisico"; G.anim.magico_j = mv.tipo==="magico";
+      m.push(`Usas ${mv.nombre}: ${dj} de daño` + (cj?" ¡CRÍTICO!":"") + ".");
+    }
+  }
+  if (e.aturdido) { e.aturdido=false; m.push(`${e.nombre} está aturdido y no actúa.`); }
+  else if (accE===DEFENDER) { e.defendiendo=true; m.push(`${e.nombre} se pone en guardia.`); }
+  else { [de,ce] = calcularDano(e.ataque, moveE, 0.08); G.anim.fisico_e=true;
+         m.push(`${e.nombre} ataca: ${de} de daño` + (ce?" ¡CRÍTICO!":"") + "."); }
+  if (e.defendiendo) dj = Math.max(0, dj-4);
+  de = Math.max(0, de - (j.defendiendo ? j.defensa*2 : j.defensa));
+  e.hp = Math.max(0, e.hp-dj); j.hp = Math.max(0, j.hp-de);
+  G.anim.golpe_j = de>0; G.anim.golpe_e = dj>0;
+  if (dj>0 && mv) {
+    if (rnd()<mv.prob_sangrado) { e.sangrado=DURACION_SANGRADO; e.sangrado_dano=Math.max(1,pyRound(j.ataque*SANGRADO_FRAC_ATAQUE)); m.push(`¡${e.nombre} queda Sangrando!`); }
+    if (rnd()<mv.prob_veneno)   { e.veneno=DURACION_VENENO;   e.veneno_dano=Math.max(1,pyRound(j.ataque*VENENO_FRAC_ATAQUE));   m.push(`¡${e.nombre} queda Envenenado!`); }
+    if (rnd()<mv.prob_aturdir)  { e.aturdido=true; m.push(`¡${e.nombre} queda Aturdido!`); }
+  }
+  if (de>0 && rnd()<0.15) { j.sangrado=DURACION_SANGRADO; m.push("¡Quedas Sangrando!"); }
+  j.mana = Math.min(j.mana_max, j.mana+1);
+  const nr = {}; for (const k in j.recarga) if (j.recarga[k]-1>0) nr[k]=j.recarga[k]-1; j.recarga = nr;
+  G.log = m.join("  "); revisarFin();
+}
+function revisarFin() {
+  if (G.jugador.hp<=0) { G.estado="fin"; G.log += `   Caes en el piso ${G.piso}.`; }
+  else if (G.enemigo.hp<=0) { G.estado="piso_limpio"; G.log += `   ¡Derrotaste a ${G.enemigo.nombre}! Piso ${G.piso} superado.`; }
+}
+
+/* ===================== dibujo (port de sprites.py a canvas) ===================== */
+const cv = document.getElementById("c"), ctx = cv.getContext("2d"); const S = 64; // px por unidad de mundo
+const X = x => x*S, Y = y => cv.height - y*S;
+function circ(cx,cy,r,col){ ctx.beginPath(); ctx.arc(X(cx),Y(cy),r*S,0,7); ctx.fillStyle=col; ctx.fill(); ctx.lineWidth=1.2; ctx.strokeStyle="#000"; ctx.stroke(); }
+function rect(x,y,w,h,col){ ctx.fillStyle=col; ctx.fillRect(X(x),Y(y+h),w*S,h*S); ctx.lineWidth=1.1; ctx.strokeStyle="#000"; ctx.strokeRect(X(x),Y(y+h),w*S,h*S); }
+function poly(pts,col){ ctx.beginPath(); pts.forEach(([x,y],i)=> i?ctx.lineTo(X(x),Y(y)):ctx.moveTo(X(x),Y(y))); ctx.closePath(); ctx.fillStyle=col; ctx.fill(); ctx.lineWidth=1.1; ctx.strokeStyle="#000"; ctx.stroke(); }
+function elipse(cx,cy,w,h,col){ ctx.beginPath(); ctx.ellipse(X(cx),Y(cy),w*S/2,h*S/2,0,0,7); ctx.fillStyle=col; ctx.fill(); ctx.lineWidth=1.2; ctx.strokeStyle="#000"; ctx.stroke(); }
+
+const PAL = {
+  heroe:{piel:"#f0c9a0",ropa:"#2b5fa5",ropa2:"#1d3f73",metal:"#c7cdd4",detalle:"#d4af37"},
+  slime:{cuerpo:"#4fd67a",cuerpo2:"#2fa858",ojo:"#143d1f"},
+  goblin:{piel:"#7fae4e",ropa:"#6b4423",ropa2:"#4a2e17",detalle:"#c0392b"},
+  esqueleto:{hueso:"#eef0e6",hueso2:"#cfd2c2",detalle:"#5a5a5a"},
+  orco:{piel:"#5c7a4a",ropa:"#5a3a22",ropa2:"#3d2715",detalle:"#8b0000"},
+  wraith:{cuerpo:"#8a7ab5",cuerpo2:"#4e3f72",ojo:"#e0e0ff"},
+  dragon:{piel:"#8b1e1e",piel2:"#5e1212",ala:"#3a0d0d",detalle:"#ffcf40"},
+};
+function dibujarHeroe(x,y,s,bob,atk){
+  const p=PAL.heroe, px=x+0.35*atk, py=y+bob;
+  rect(px-0.18*s,py-0.55*s,0.14*s,0.35*s,p.ropa2); rect(px+0.04*s,py-0.55*s,0.14*s,0.35*s,p.ropa2);
+  rect(px-0.22*s,py-0.25*s,0.44*s,0.4*s,p.ropa); rect(px-0.22*s,py-0.25*s,0.44*s,0.1*s,p.detalle);
+  circ(px,py+0.28*s,0.17*s,p.piel);
+  ctx.beginPath(); ctx.moveTo(X(px),Y(py+0.28*s)); ctx.arc(X(px),Y(py+0.28*s),0.19*s*S,-160*Math.PI/180,-20*Math.PI/180); ctx.closePath();
+  ctx.fillStyle=p.metal; ctx.fill(); ctx.lineWidth=1; ctx.strokeStyle="#000"; ctx.stroke();
+  rect(px-0.33*s,py-0.1*s,0.1*s,0.28*s,p.metal);
+  rect(px+0.3*s,py,0.3*s+0.25*s*atk,0.055*s,p.metal);
+}
+function humanoide(x,y,s,bob,atk,pal,ropaK,extra){
+  const px=x-0.3*atk, py=y+bob, rc=pal[ropaK]||pal.ropa2;
+  rect(px-0.16*s,py-0.5*s,0.13*s,0.3*s,rc); rect(px+0.03*s,py-0.5*s,0.13*s,0.3*s,rc);
+  rect(px-0.2*s,py-0.22*s,0.4*s,0.34*s,pal.ropa);
+  circ(px,py+0.25*s,0.18*s,pal.piel);
+  circ(px-0.07*s,py+0.27*s,0.035*s,pal.detalle); circ(px+0.07*s,py+0.27*s,0.035*s,pal.detalle);
+  if (extra) extra(px,py,s);
+}
+const DIB = {
+  slime(x,y,s,bob,atk){ const p=PAL.slime, px=x-0.25*atk, py=y+bob;
+    elipse(px,py-0.15*s,0.6*s,0.4*s,p.cuerpo); elipse(px,py+0.02*s,0.46*s,0.4*s,p.cuerpo2);
+    circ(px-0.08*s,py+0.05*s,0.04*s,p.ojo); circ(px+0.08*s,py+0.05*s,0.04*s,p.ojo); },
+  goblin(x,y,s,bob,atk){ const p=PAL.goblin; humanoide(x,y,s,bob,atk,p,"ropa",(px,py,s)=>{
+    poly([[px-0.2*s,py+0.3*s],[px-0.33*s,py+0.42*s],[px-0.16*s,py+0.35*s]],p.piel);
+    poly([[px+0.2*s,py+0.3*s],[px+0.33*s,py+0.42*s],[px+0.16*s,py+0.35*s]],p.piel); }); },
+  esqueleto(x,y,s,bob,atk){ const p=PAL.esqueleto, px=x-0.3*atk, py=y+bob;
+    rect(px-0.15*s,py-0.5*s,0.1*s,0.3*s,p.hueso); rect(px+0.05*s,py-0.5*s,0.1*s,0.3*s,p.hueso);
+    rect(px-0.18*s,py-0.22*s,0.36*s,0.32*s,p.hueso2);
+    for(let i=0;i<3;i++) rect(px-0.14*s,py-0.18*s+i*0.09*s,0.28*s,0.03*s,p.detalle);
+    circ(px,py+0.25*s,0.17*s,p.hueso); circ(px-0.06*s,py+0.26*s,0.03*s,"#000"); circ(px+0.06*s,py+0.26*s,0.03*s,"#000"); },
+  orco(x,y,s,bob,atk){ const p=PAL.orco; humanoide(x,y,s,bob,atk,p,"ropa",(px,py,s)=>{
+    poly([[px-0.05*s,py+0.14*s],[px-0.08*s,py+0.06*s],[px-0.02*s,py+0.12*s]],"#fff");
+    poly([[px+0.05*s,py+0.14*s],[px+0.08*s,py+0.06*s],[px+0.02*s,py+0.12*s]],"#fff"); }); },
+  wraith(x,y,s,bob,atk){ const p=PAL.wraith, px=x-0.3*atk, py=y+bob;
+    poly([[px-0.22*s,py-0.1*s],[px-0.24*s,py-0.45*s],[px-0.1*s,py-0.35*s],[px,py-0.5*s],[px+0.1*s,py-0.35*s],[px+0.24*s,py-0.45*s],[px+0.22*s,py-0.1*s],[px,py+0.1*s]],p.cuerpo);
+    circ(px,py+0.22*s,0.17*s,p.cuerpo2); circ(px-0.06*s,py+0.23*s,0.035*s,p.ojo); circ(px+0.06*s,py+0.23*s,0.035*s,p.ojo); },
+  dragon(x,y,s,bob,atk){ const p=PAL.dragon, px=x-0.3*atk, py=y+bob, l=-1;
+    poly([[px-l*0.1*s,py+0.1*s],[px-l*0.55*s,py+0.45*s],[px-l*0.35*s,py],[px-l*0.5*s,py-0.2*s]],p.ala);
+    poly([[px+l*0.1*s,py+0.1*s],[px+l*0.55*s,py+0.45*s],[px+l*0.35*s,py],[px+l*0.5*s,py-0.2*s]],p.ala);
+    poly([[px,py-0.3*s],[px+l*0.5*s,py-0.55*s],[px+l*0.1*s,py-0.25*s]],p.piel2);
+    circ(px,py-0.05*s,0.32*s,p.piel); circ(px+l*0.3*s,py+0.15*s,0.2*s,p.piel);
+    poly([[px+l*0.45*s,py+0.1*s],[px+l*0.68*s,py+0.08*s],[px+l*0.45*s,py]],p.piel2);
+    poly([[px+l*0.18*s,py+0.32*s],[px+l*0.25*s,py+0.5*s],[px+l*0.3*s,py+0.3*s]],p.detalle);
+    circ(px+l*0.35*s,py+0.17*s,0.035*s,p.detalle); },
+};
+const ESC_MONSTRUO = {slime:0.75, goblin:0.85, esqueleto:0.9, orco:1.1, wraith:0.95, dragon:1.6};
+function impacto(x,y,inten,esc){ if(inten<=0) return; const s=esc*(0.55+0.25*inten), pts=[];
+  for(let i=0;i<16;i++){ const a=Math.PI*i/8, r=i%2?s*0.4:s; pts.push([x+r*Math.cos(a),y+r*Math.sin(a)]); }
+  ctx.globalAlpha=Math.min(1,0.5+0.5*inten); poly(pts,"#fff066"); ctx.globalAlpha=1; }
+function efectoMagico(x,y,inten){ if(inten<=0) return; const r=0.35+0.15*inten;
+  ctx.globalAlpha=0.35*inten; circ(x,y,r,"#7fd8ff"); ctx.globalAlpha=1;
+  for(let i=0;i<5;i++){ const a=i*2*Math.PI/5+inten*2, rr=r*1.6; ctx.globalAlpha=0.8*inten; circ(x+rr*Math.cos(a),y+rr*Math.sin(a),0.05,"#fff"); } ctx.globalAlpha=1; }
+function estSangrado(x,y,t){ for(let i=0;i<2;i++){ const f=(t*1.3+i*0.6)%1; ctx.globalAlpha=Math.max(0,1-f); circ(x-0.1+i*0.2,y-f*0.5,0.045,"#c0392b"); } ctx.globalAlpha=1; }
+function estVeneno(x,y,t){ for(let i=0;i<2;i++){ const f=(t*0.9+i*0.5)%1; ctx.globalAlpha=Math.max(0,1-f)*0.85; circ(x+0.12-i*0.24,y+f*0.45,0.04+0.02*f,"#8e44ad"); } ctx.globalAlpha=1; }
+function estAturdido(x,y,t){ for(let i=0;i<3;i++){ const a=t*4+i*2*Math.PI/3; circ(x+0.22*Math.cos(a),y+0.08*Math.sin(a),0.045,"#ffe066"); } }
+function barra(x,y,w,h,f,col){ f=Math.max(0,Math.min(1,f)); ctx.fillStyle="#4a1515"; ctx.fillRect(X(x),Y(y+h),w*S,h*S);
+  ctx.fillStyle=col; ctx.fillRect(X(x),Y(y+h),w*S*f,h*S); ctx.strokeStyle="#000"; ctx.lineWidth=1; ctx.strokeRect(X(x),Y(y+h),w*S,h*S); }
+function texto(t,x,y,col,size,align,bold){ ctx.fillStyle=col; ctx.font=`${bold?"bold ":""}${size}px "Segoe UI",sans-serif`; ctx.textAlign=align; ctx.fillText(t,X(x),Y(y)); }
+function fondo(){
+  ctx.fillStyle="#1b1424"; ctx.fillRect(0,0,640,640);
+  ctx.fillStyle="#2e2338"; ctx.fillRect(0,Y(4.2),640,4.2*S);
+  ctx.strokeStyle="#241a30"; for(let g=0;g<10;g++){ ctx.beginPath(); ctx.moveTo(X(g),Y(0)); ctx.lineTo(X(g),Y(4.2)); ctx.stroke(); }
+  for (const tx of [0.8,9.2]) { ctx.fillStyle="#3a2a1a"; ctx.fillRect(X(tx-0.3),Y(8.5),0.6*S,3*S);
+    circ(tx,8.6,0.35,"#ffb347"); circ(tx,8.6,0.2,"#ff6a00"); }
+}
+function dibujarEscena(t, a){
+  a = a || {}; fondo();
+  if (G.estado==="seleccion_clase") { texto("Elige tu clase",5,8.2,"#ffd27f",30,"center",true); return; }
+  const j=G.jugador, e=G.enemigo, pj=[2.6,4.2], pe=[7.4,4.2];
+  const bobJ=0.08*Math.sin(t*2.2)+(a.golpe_j>0?0.05*Math.sin(t*45):0), bobE=0.08*Math.sin(t*2+1)+(a.golpe_e>0?0.05*Math.sin(t*45):0);
+  dibujarHeroe(pj[0],pj[1],2.1,bobJ,a.atk_j||0);
+  DIB[e.tipo](pe[0],pe[1],2.1,bobE,a.atk_e||0);
+  if(a.magia_j>0) efectoMagico(pj[0]+0.5,pj[1]+0.15,a.magia_j);
+  if(a.golpe_j>0) impacto(pj[0],5,a.golpe_j,1.1);
+  if(a.golpe_e>0) impacto(pe[0],5,a.golpe_e,1.1);
+  if(j.sangrado>0) estSangrado(pj[0]-0.15,pj[1]+1.15,t);
+  if(j.veneno>0) estVeneno(pj[0]+0.15,pj[1]+1.15,t);
+  if(j.aturdido) estAturdido(pj[0],pj[1]+1.3,t);
+  if(e.sangrado>0) estSangrado(pe[0]-0.15,pe[1]+1.15,t);
+  if(e.veneno>0) estVeneno(pe[0]+0.15,pe[1]+1.15,t);
+  if(e.aturdido) estAturdido(pe[0],pe[1]+1.3,t);
+  barra(0.8,9.3,3.5,0.35,j.hp/j.hp_max,"#3ddc55"); barra(5.7,9.3,3.5,0.35,e.hp/e.hp_max,"#e74c3c");
+  texto(`${j.clase.nombre}  HP ${j.hp}/${j.hp_max}  MP ${j.mana}/${j.mana_max}  Pot ${j.pociones}`,0.8,9.85,"#fff",13,"left",false);
+  texto(`${e.nombre}  HP ${e.hp}/${e.hp_max}`,9.2,9.85,"#fff",13,"right",false);
+  texto(`Piso ${G.piso}  (mazmorra infinita)`,5,0.5,"#ffd27f",18,"center",true);
+  // marcadores de estado/recarga bajo cada barra
+  const sj=[]; if(j.sangrado>0) sj.push("🩸"+j.sangrado); if(j.veneno>0) sj.push("☠️"+j.veneno); if(j.aturdido) sj.push("💫");
+  const se=[]; if(e.sangrado>0) se.push("🩸"+e.sangrado); if(e.veneno>0) se.push("☠️"+e.veneno); if(e.aturdido) se.push("💫");
+  texto(sj.join(" "),0.8,8.95,"#fff",13,"left",false); texto(se.join(" "),9.2,8.95,"#fff",13,"right",false);
+}
+
+/* ===================== animación del turno ===================== */
+let animando = false, animIni = 0, tReposo = 0;
+function tri(p, c, k) { return Math.max(0, 1 - Math.abs(p-c)*k); }
+function bucleReposo(ts){ if(!animando){ tReposo = ts/1000*1.0; dibujarEscena(tReposo*3.0); } requestAnimationFrame(bucleReposo); }
+requestAnimationFrame(bucleReposo);
+function animarTurno(alTerminar){
+  const an = G.anim; animando = true; setBotones(); animIni = performance.now(); const DUR = 900;
+  (function paso(ts){
+    const p = Math.min(1,(ts-animIni)/DUR);
+    dibujarEscena(p*6.0 + tReposo*3.0, {
+      atk_j: an.fisico_j ? tri(p,0.25,5):0, magia_j: an.magico_j ? tri(p,0.30,4):0,
+      atk_e: an.fisico_e ? tri(p,0.65,5):0, golpe_e: an.golpe_e ? tri(p,0.38,6):0, golpe_j: an.golpe_j ? tri(p,0.75,6):0 });
+    if (p<1) requestAnimationFrame(paso); else { animando=false; alTerminar(); }
+  })(animIni);
+}
+
+/* ===================== interfaz ===================== */
+const elBot = document.getElementById("botones"), elLog = document.getElementById("log");
+function setLog(t){ elLog.textContent = t; }
+function boton(txt, fn, opts){ opts=opts||{}; const b=document.createElement("button"); b.innerHTML=txt; if(opts.off||animando) b.disabled=true;
+  if(opts.cls) b.className=opts.cls; b.onclick=fn; elBot.appendChild(b); return b; }
+function setBotones(){ render(); }
+function render(){
+  elBot.innerHTML=""; elBot.className="";
+  if (G.estado==="seleccion_clase") {
+    setLog("Cada clase se especializa en un estilo. El enemigo decide su acción con la tabla Q entrenada por Aprendizaje por Refuerzo.");
+    for (const id in CLASES) { const c=CLASES[id]; boton(`<b>Jugar como ${c.nombre}</b><small>${c.desc}</small>`, ()=>{ elegirClase(id); iniciarMusica(); render(); }, {cls:"clase full"}); }
+    return;
+  }
+  setLog(G.log);
+  if (G.estado==="menu") {
+    const tieneMagia = G.jugador.clase.magicos.length>0;
+    boton("Atacar", ()=>submenu("fisico")); boton("Defender", ()=>resolver(DEFENDER,null));
+    boton(tieneMagia?"Especial":"Especial (-)", ()=>submenu("magico"), {off:!tieneMagia});
+    boton(`Curar<small>${G.jugador.pociones} pociones</small>`, ()=>resolver(CURAR,null), {off:G.jugador.pociones<=0});
+  } else if (G.estado==="piso_limpio") {
+    elBot.className="sub"; boton(`Continuar al Piso ${G.piso+1}`, ()=>{ siguientePiso(); render(); });
+  } else if (G.estado==="fin") {
+    detenerMusica(); elBot.className="sub"; setLog(`${G.log}\nLlegaste al piso ${G.piso}.`);
+    boton("Jugar de nuevo", ()=>{ G.estado="seleccion_clase"; G.log=""; render(); });
+  }
+}
+function submenu(tipo){
+  const j=G.jugador, ids = tipo==="fisico"?j.clase.fisicos:j.clase.magicos, cat = tipo==="fisico"?ATAQUES_FISICOS:ATAQUES_MAGICOS;
+  elBot.innerHTML=""; elBot.className="sub";
+  setLog(tipo==="fisico"?"Ataques físicos":"Hechizos");
+  for (const id of ids) { const m=cat[id]; const esp=j.recarga[m.id]||0; const sinMana = m.mana>0 && j.mana<m.mana;
+    let extra = m.mana>0 ? ` (-${m.mana} maná)` : ""; if(esp>0) extra += ` [recarga: ${esp} turno]`; else if(sinMana) extra += " [sin maná]";
+    boton(`<b>${m.nombre}</b>${extra}<small>${m.desc}</small>`, ()=>resolver(tipo==="fisico"?ATACAR:ESPECIAL, m), {off: esp>0 || sinMana}); }
+  boton("Volver", ()=>render());
+}
+function resolver(accion, mv){ jugarTurno(accion, mv); render(); animarTurno(()=>render()); }
+
+/* ===================== música ===================== */
+const audio = new Audio("musica_fondo.wav"); audio.loop = true; audio.volume = 0.35; let musicaOn = true;
+const btnM = document.getElementById("musica");
+function iniciarMusica(){ if(musicaOn) audio.play().catch(()=>{}); }
+function detenerMusica(){ audio.pause(); audio.currentTime = 0; }
+btnM.onclick = () => { musicaOn = !musicaOn; btnM.textContent = musicaOn ? "🔇 Música" : "🔈 Música"; if(musicaOn){ if(G.estado!=="seleccion_clase"&&G.estado!=="fin") audio.play().catch(()=>{}); } else audio.pause(); };
+render();
+</script>
+</body>
+</html>
