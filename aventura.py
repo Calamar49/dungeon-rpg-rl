@@ -49,12 +49,12 @@ STATS_BASE_MONSTRUO = {
 HP_BASE, MANA_BASE, ATAQUE_BASE, DEFENSA_BASE = 40, 10, 7, 2
 
 # --- parametros de equilibrio (ajustables) ---
-ESCALA_ENEMIGO = 0.18        # cuanto crece el HP del enemigo por cada piso
-ESCALA_ATAQUE_ENEMIGO = 0.10 # cuanto crece el ataque del enemigo por cada piso
+ESCALA_ENEMIGO = 0.22        # cuanto crece el HP del enemigo por cada piso
+ESCALA_ATAQUE_ENEMIGO = 0.12 # cuanto crece el ataque del enemigo por cada piso
 MULT_ATAQUE_ENEMIGO = 0.85   # multiplicador general del ataque de los monstruos
 DESCANSO_HP_FRAC = 1.0       # % del HP maximo (1.0 = salud completa) que recuperas al pasar de piso
 DESCANSO_MANA_FRAC = 0.50    # % del mana maximo que recuperas al pasar de piso
-POCION_CADA_PISOS = 3        # ganas 1 pocion cada tantos pisos
+POCION_CADA_PISOS = 1        # ganas 1 pocion cada tantos pisos (1 = una por piso superado)
 RECARGA_ATURDIR = 2          # turnos hasta poder repetir un ataque aturdidor (2 = bloqueado 1 turno)
 SANGRADO_FRAC_ATAQUE = 0.30  # sangrado al enemigo: % de TU ataque por turno (fijo, no escala con su HP)
 VENENO_FRAC_ATAQUE = 0.35    # veneno al enemigo: % de TU ataque por turno
@@ -220,7 +220,13 @@ class Aventura:
             mensajes.append("¡Estas aturdido y no puedes actuar!")
         elif accion_jugador == DEFENDER:
             j.defendiendo = True
-            mensajes.append("Te pones en guardia.")
+            c = j.clase
+            if c["def_reduccion"] > 0 and c["def_evasion"] > 0:
+                mensajes.append("Te pones en guardia: menos daño y chance de esquivar.")
+            elif c["def_evasion"] > 0:
+                mensajes.append("Te preparas para esquivar el próximo golpe.")
+            else:
+                mensajes.append("Te cubres con el escudo: recibirás la mitad del daño.")
         elif accion_jugador == CURAR:
             if j.pociones > 0:
                 j.pociones -= 1
@@ -262,10 +268,14 @@ class Aventura:
         # --- mitigacion por defensa ---
         if e["defendiendo"]:
             dano_j = max(0, dano_j - 4)
-        if j.defendiendo:
-            dano_e = max(0, dano_e - j.defensa * 2)
-        else:
-            dano_e = max(0, dano_e - j.defensa)
+        dano_e = max(0, dano_e - j.defensa)
+        if j.defendiendo and dano_e > 0:
+            # Defender depende de la clase: reduccion % de daño y/o chance de esquivar
+            if self.rng.random() < j.clase["def_evasion"]:
+                dano_e = 0
+                mensajes.append("¡Esquivas el ataque!")
+            else:
+                dano_e = int(dano_e * (1 - j.clase["def_reduccion"]))
 
         e["hp"] = max(0, e["hp"] - dano_j)
         j.hp = max(0, j.hp - dano_e)

@@ -63,21 +63,21 @@ const ATAQUES_MAGICOS = {
           prob_sangrado:0, prob_veneno:0, prob_aturdir:0.35, desc:"Puede dejar al rival sin turno. Luego necesita recarga."},
 };
 const CLASES = {
-  guerrero: {id:"guerrero", nombre:"Guerrero", ataque_mult:1.25, defensa_mult:1.25, mana_mult:0.6, hp_mult:1.20, prob_critico:0.20,
+  guerrero: {id:"guerrero", nombre:"Guerrero", ataque_mult:1.25, defensa_mult:1.25, mana_mult:0.6, hp_mult:1.20, prob_critico:0.20, def_reduccion:0.50, def_evasion:0,
     fisicos:["golpe","estocada_sangrante","golpe_aturdidor"], magicos:[],
-    desc:"Fuerte y resistente (+25% ataque, +25% defensa, +20% HP). Solo pelea cuerpo a cuerpo, pero pega muy duro y tiene 20% de crítico."},
-  mago: {id:"mago", nombre:"Mago", ataque_mult:1.15, defensa_mult:1.1, mana_mult:2.4, hp_mult:1.1, prob_critico:0.05,
+    desc:"Fuerte y resistente (+25% ataque, +25% defensa, +20% HP). Solo pelea cuerpo a cuerpo, pega muy duro (20% crítico). Defender: recibe la mitad del daño."},
+  mago: {id:"mago", nombre:"Mago", ataque_mult:1.15, defensa_mult:1.1, mana_mult:2.4, hp_mult:1.1, prob_critico:0.05, def_reduccion:0, def_evasion:0.50,
     fisicos:["golpe_debil"], magicos:["bola_fuego","toque_venenoso","onda_aturdidora"],
-    desc:"Mucho maná (x2.4) y el catálogo más variado: fuego, veneno y aturdimiento. Sin maná apenas pega, adminístralo bien."},
-  picaro: {id:"picaro", nombre:"Pícaro", ataque_mult:1.05, defensa_mult:0.95, mana_mult:1.1, hp_mult:1.0, prob_critico:0.30,
+    desc:"Mucho maná (x2.4) y el catálogo más variado: fuego, veneno y aturdimiento. Defender: 50% de esquivar el golpe. Sin maná apenas pega."},
+  picaro: {id:"picaro", nombre:"Pícaro", ataque_mult:1.05, defensa_mult:0.95, mana_mult:1.1, hp_mult:1.0, prob_critico:0.30, def_reduccion:0.30, def_evasion:0.30,
     fisicos:["golpe","estocada_sangrante"], magicos:["toque_venenoso"],
-    desc:"Equilibrado, con la MAYOR probabilidad de crítico (30%). Combina ataques físicos y un hechizo de veneno."},
+    desc:"Equilibrado, con la MAYOR probabilidad de crítico (30%). Defender: 30% de esquivar y -30% de daño."},
 };
 const MONSTRUOS_CICLO = ["slime","goblin","esqueleto","orco","wraith","dragon"];
 const STATS_BASE_MONSTRUO = {slime:[18,3], goblin:[25,5], esqueleto:[30,5], orco:[36,7], wraith:[40,8], dragon:[52,10]};
 const HP_BASE=40, MANA_BASE=10, ATAQUE_BASE=7, DEFENSA_BASE=2;
-const ESCALA_ENEMIGO=0.18, ESCALA_ATAQUE_ENEMIGO=0.10, MULT_ATAQUE_ENEMIGO=0.85;
-const DESCANSO_HP_FRAC=1.0, DESCANSO_MANA_FRAC=0.50, POCION_CADA_PISOS=3, RECARGA_ATURDIR=2;
+const ESCALA_ENEMIGO=0.22, ESCALA_ATAQUE_ENEMIGO=0.12, MULT_ATAQUE_ENEMIGO=0.85;
+const DESCANSO_HP_FRAC=1.0, DESCANSO_MANA_FRAC=0.50, POCION_CADA_PISOS=1, RECARGA_ATURDIR=2;
 const SANGRADO_FRAC_ATAQUE=0.30, VENENO_FRAC_ATAQUE=0.35;
 const DURACION_SANGRADO=3, DURACION_VENENO=3, DANO_SANGRADO_FRAC=0.05, DANO_VENENO_FRAC=0.06;
 const ATACAR=0, DEFENDER=1, ESPECIAL=2, CURAR=3;
@@ -157,7 +157,8 @@ function jugarTurno(accion, mv) {
   j.defendiendo = false; e.defendiendo = false;
   let dj=0, de=0, cj=false, ce=false;
   if (j.aturdido) { j.aturdido=false; m.push("¡Estás aturdido y no puedes actuar!"); }
-  else if (accion===DEFENDER) { j.defendiendo=true; m.push("Te pones en guardia."); }
+  else if (accion===DEFENDER) { j.defendiendo=true; const c=j.clase;
+    m.push(c.def_reduccion>0&&c.def_evasion>0 ? "Te pones en guardia: menos daño y chance de esquivar." : c.def_evasion>0 ? "Te preparas para esquivar el próximo golpe." : "Te cubres con el escudo: recibirás la mitad del daño."); }
   else if (accion===CURAR) {
     if (j.pociones>0) { j.pociones--; const a=j.hp; j.hp=Math.min(j.hp_max, j.hp+Math.floor(j.hp_max*0.4)); m.push(`Bebes una poción y recuperas ${j.hp-a} HP.`); }
     else m.push("No te quedan pociones.");
@@ -177,7 +178,10 @@ function jugarTurno(accion, mv) {
   else { [de,ce] = calcularDano(e.ataque, moveE, 0.08); G.anim.fisico_e=true;
          m.push(`${e.nombre} ataca: ${de} de daño` + (ce?" ¡CRÍTICO!":"") + "."); }
   if (e.defendiendo) dj = Math.max(0, dj-4);
-  de = Math.max(0, de - (j.defendiendo ? j.defensa*2 : j.defensa));
+  de = Math.max(0, de - j.defensa);
+  if (j.defendiendo && de>0) { // Defender depende de la clase: % de reducción y/o chance de esquivar
+    if (rnd() < j.clase.def_evasion) { de = 0; m.push("¡Esquivas el ataque!"); }
+    else de = Math.trunc(de*(1-j.clase.def_reduccion)); }
   e.hp = Math.max(0, e.hp-dj); j.hp = Math.max(0, j.hp-de);
   G.anim.golpe_j = de>0; G.anim.golpe_e = dj>0;
   if (dj>0 && mv) {

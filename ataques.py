@@ -41,18 +41,21 @@ CLASES = {
     "guerrero": dict(
         id="guerrero", nombre="Guerrero",
         ataque_mult=1.25, defensa_mult=1.25, mana_mult=0.6, hp_mult=1.20, prob_critico=0.20,
+        def_reduccion=0.50, def_evasion=0.0,   # Defender: -50% de daño
         fisicos=["golpe", "estocada_sangrante", "golpe_aturdidor"], magicos=[],
         desc="Fuerte y resistente (+25% ataque, +25% defensa, +20% HP). Solo pelea\n"
              "cuerpo a cuerpo, pero pega muy duro y casi nunca falla un critico (20%)."),
     "mago": dict(
         id="mago", nombre="Mago",
         ataque_mult=1.15, defensa_mult=1.1, mana_mult=2.4, hp_mult=1.1, prob_critico=0.05,
+        def_reduccion=0.0, def_evasion=0.50,   # Defender: 50% de esquivar el golpe
         fisicos=["golpe_debil"], magicos=["bola_fuego", "toque_venenoso", "onda_aturdidora"],
         desc="Mucho mana (x2.4) y el catalogo mas variado: fuego, veneno y aturdimiento.\n"
              "Solo usa hechizos; sin mana apenas pega, asi que administralo bien."),
     "picaro": dict(
         id="picaro", nombre="Picaro",
         ataque_mult=1.05, defensa_mult=0.95, mana_mult=1.1, hp_mult=1.0, prob_critico=0.30,
+        def_reduccion=0.30, def_evasion=0.30,  # Defender: ambos, pero mas suaves
         fisicos=["golpe", "estocada_sangrante"], magicos=["toque_venenoso"],
         desc="Equilibrado, con la MAYOR probabilidad de critico (30%). Combina\n"
              "ataques fisicos y un hechizo de veneno para un estilo versatil."),

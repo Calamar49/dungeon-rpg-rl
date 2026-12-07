@@ -74,13 +74,13 @@ En `aventura.py`:
    o Aturdimiento con cierta probabilidad.
 4. Al derrotar un enemigo avanzas de piso; la mazmorra no tiene fin — el
    marcador es "hasta qué piso llegaste".
-5. Al pasar de piso descansas (HP completo, +50 % maná) y cada 3 pisos ganas
+5. Al pasar de piso descansas (HP completo, +50 % maná) y por cada piso superado ganas
    una poción; el juego lo muestra en el registro.
 6. Sangrado y veneno al enemigo hacen daño fijo (30 % / 35 % de tu ataque
    por turno). Los ataques aturdidores hacen perder el turno al rival y
    quedan en recarga 1 turno.
-7. Clases y monstruos reequilibrados (simulación: piso medio ≈ 6.6 guerrero,
-   5.3 mago, 5.5 pícaro).
+7. Clases y monstruos reequilibrados (simulación: piso medio ≈ 6.2 guerrero,
+   5.2 mago, 5.3 pícaro).
 
 ## Versión web
 
@@ -91,3 +91,8 @@ lista para desplegar en Netlify. Ver `web/README.md`.
 
 Proyecto académico de Aprendizaje por Refuerzo. Todo el arte, sonido y
 contenido es generado por código propio (sin descargas de terceros).
+
+## Defender (según la clase)
+- Guerrero: recibe 50 % menos de daño.
+- Mago: 50 % de probabilidad de esquivar el siguiente golpe.
+- Pícaro: ambos, más suaves (30 % de esquivar y 30 % menos de daño).
